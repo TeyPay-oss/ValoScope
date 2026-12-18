@@ -1,6 +1,6 @@
 # ValoScope
 
-Ein eigenes Valorant-Tool als Desktop-App, als Nachfolger-Idee zu [VALORANT-rank-yoinker](https://github.com/zayKenyon/VALORANT-rank-yoinker) (vRY wird seit Mai 2026 nicht mehr weiterentwickelt).
+Ein eigenes Valorant-Tool als Desktop-App.
 
 ## Was es kann
 
