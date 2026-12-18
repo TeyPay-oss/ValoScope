@@ -1,0 +1,57 @@
+# Baut ValoScope.exe und veröffentlicht ein GitHub-Release, sobald ein Tag v* gepusht wird.
+#   1. In valoscope/version.py __version__ erhöhen (z. B. 0.2.0) und committen
+#   2. git tag v0.2.0 && git push origin v0.2.0
+# Die laufenden ValoScope-Installationen finden das Release dann über die Update-Prüfung.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  PYTHONUTF8: "1"   # Windows-Runner nutzen sonst cp1252 für Konsole und Unterprozesse
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Abhängigkeiten
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Version prüfen (Tag muss zu version.py passen)
+        shell: pwsh
+        run: |
+          $v = python -c "from valoscope.version import __version__ as v; print(v)"
+          if ("v$v" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} passt nicht zu __version__ $v" }
+
+      - name: Übersetzungen prüfen
+        run: python tools/check_i18n.py
+
+      - name: exe bauen
+        run: python -m PyInstaller --noconfirm --clean --onefile --noconsole --name ValoScope --icon assets/valoscope.ico --add-data "web;web" --add-data "assets;assets" main.py
+
+      - name: Prüfsumme
+        shell: pwsh
+        run: |
+          $h = (Get-FileHash dist/ValoScope.exe -Algorithm SHA256).Hash.ToLower()
+          "$h  ValoScope.exe" | Out-File -Encoding ascii -NoNewline dist/ValoScope.exe.sha256
+          Write-Host "SHA256: $h"
+
+      - name: Release veröffentlichen
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/ValoScope.exe
+            dist/ValoScope.exe.sha256
+          generate_release_notes: true
