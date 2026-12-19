@@ -1,4 +1,4 @@
-"""Version und Update-Quelle. Für ein Release nur __version__ erhöhen und einen Tag v<version> pushen."""
+"""Version und Update-Quelle. Für ein Release __version__ erhöhen, RELEASE_NOTES.md schreiben und auf main pushen."""
 __version__ = "0.3.0"
 
 # GitHub-Repository "besitzer/name", aus dem Updates geladen werden.
