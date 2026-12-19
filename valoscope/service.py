@@ -28,7 +28,7 @@ def attacking_team_safe(n: int) -> str:
 def _slim(it: dict) -> dict:
     """Nur die Felder, die das Frontend für Karte und Liste braucht."""
     keep = ("round", "rt", "dur", "code", "cat", "name", "x", "y", "x1", "y1", "x2", "y2", "owner", "mine", "ally", "side", "post_plant",
-            "radius", "verdict", "won", "lost", "thru_death", "thru_kill", "blocked", "pos", "conv")
+            "radius", "verdict", "won", "lost", "thru_death", "thru_kill", "blocked", "pos", "conv", "cast", "buy", "slot")
     return {k: it[k] for k in keep if k in it and it[k] is not None}
 
 
@@ -713,14 +713,27 @@ class Service:
         return {"id": map_id, "name": m["name"], "minimap": m.get("minimap"),
                 "xm": m.get("xm"), "ym": m.get("ym"), "xa": m.get("xa"), "ya": m.get("ya")}
 
+    def _name_items(self, items):
+        """Echte, übersetzte Fähigkeitsnamen (valorant-api.com) statt interner Objektnamen."""
+        by_code = {}
+        for uid, a in self.content.agents.items():
+            code = a.get("code") or ""
+            if code:
+                by_code[code] = a.get("abilities") or {}
+        for it in items:
+            name = by_code.get(it.get("code"), {}).get(it.get("slot") or "")
+            if name:
+                it["name"] = name
+        return items
+
     def _utility_overview(self, evals, rows, agent_id):
         by_map = defaultdict(list)
         for ev in evals:
             by_map[ev["map"]].append(ev)
         maps = []
         for map_id, evs in by_map.items():
-            items = [dict(_slim(it), match=i) for i, ev in enumerate(evs) for it in ev["items"]
-                     if it["mine"] and it["cat"] not in ("move", "heal")]
+            items = self._name_items([dict(_slim(it), match=i) for i, ev in enumerate(evs) for it in ev["items"]
+                                      if it["mine"]])
             maps.append(dict(self._map_info(map_id), matches=len(evs), items=items))
         maps.sort(key=lambda m: -m["matches"])
         return {"maps": maps}
@@ -752,7 +765,7 @@ class Service:
             rounds.append({"n": n + 1, "win": rnd.get("winningTeam") == my_team,
                            "side": "attack" if attacking_team_safe(n) == my_team else "defense"})
         return {"map": self._map_info((md.get("matchInfo") or {}).get("mapId")),
-                "items": [_slim(it) for it in ev["items"]], "kills": kills, "rounds": rounds, "people": people,
+                "items": self._name_items([_slim(it) for it in ev["items"]]), "kills": kills, "rounds": rounds, "people": people,
                 "first_kill_rt": ev["first_kill_rt"]}
 
     # ================================================================ Mitspieler

@@ -122,6 +122,9 @@ class Content:
                 "role": role_key(role.get("displayName", "") + " " + (role.get("assetPath") or "")),
                 # interner Codename (z. B. "Sarge" für Brimstone) – so heißen die Fähigkeiten im Replay
                 "code": _codename(a.get("assetPath") or ""),
+                # Fähigkeitsnamen je Taste (Ability1 = Q, Ability2 = E, Grenade = C, Ultimate = X), übersetzt
+                "abilities": {ab.get("slot"): ab.get("displayName") for ab in (a.get("abilities") or [])
+                              if ab.get("slot") and ab.get("displayName")},
             }
         for m in self._cached("maps", f"{API}/maps{lang}"):
             self.maps[(m.get("mapUrl") or "").lower()] = {

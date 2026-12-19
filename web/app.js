@@ -53,7 +53,7 @@ const S = {
   deathMatch: "", deathMap: null, deathMode: "deaths", deathChart: "dist",
   coachAgent: "", breakdown: "map",
   utilAgent: "", utilMatch: "", utilMap: null, utilRound: 0, utilEnemy: false, utilTimer: null,
-  utilHide: new Set(), utilKills: true,
+  utilHide: new Set(["move"]), utilKills: true,
 };
 const view = () => $("#view");
 const pageKey = () => (SECTIONS[S.section].subs ? S.sub[S.section] : S.section);
@@ -759,9 +759,10 @@ function bindDeaths(v) {
 
 
 // ================================================================== Analyse: Utility (Replays)
-const UCAT_COLOR = { smoke: "#b9c4e0", flash: "var(--signal)", recon: "var(--ally)", damage: "var(--enemy)", trap: "#b48cff" };
+const UCAT_COLOR = { smoke: "#b9c4e0", flash: "var(--signal)", recon: "var(--ally)", damage: "var(--enemy)", trap: "#b48cff",
+  heal: "var(--better)", ult: "#ff9a5c" };
 const ucolor = (cat) => UCAT_COLOR[cat] || "#8592b0";
-const UCAT_ORDER = ["smoke", "wall", "flash", "recon", "damage", "slow", "trap", "ult", "other"];
+const UCAT_ORDER = ["smoke", "wall", "flash", "recon", "damage", "slow", "trap", "heal", "move", "ult", "other"];
 const VERDICT = {
   between: ["zwischen den Teams", "var(--better)"], own: ["zu nah am eigenen Team", "var(--worse)"],
   deep: ["tief beim Gegner", "var(--signal)"], nocontact: ["kein Gefecht", "#6b7794"],
@@ -778,6 +779,8 @@ function utilTip(it, d) {
     lines.push(it.conv ? t("Danach {n} Kill(s) deines Teams in der Nähe", { n: it.conv }) : t("Kein Kill deines Teams danach"));
   }
   if (it.post_plant) lines.push(t("nach dem Plant"));
+  if (it.buy) lines.push(t("in der Kaufphase gesetzt"));
+  if (it.cast) lines.push(`<span class='tip-hint'>${t("Position = Ort des Einsatzes, nicht wo die Fähigkeit wirkt")}</span>`);
   return lines.join("<br>");
 }
 function utilMap(m, items, kills, d) {
@@ -933,7 +936,7 @@ function drawUtilMap(d) {
   const show = (i) => !S.utilHide.has(i.cat);
   if (d.detail) {
     const dt = d.detail, r = S.utilRound;
-    const items = dt.items.filter((i) => (i.ally || S.utilEnemy) && (!r || i.round === r - 1) && i.cat !== "move" && i.cat !== "heal" && show(i));
+    const items = dt.items.filter((i) => (i.ally || S.utilEnemy) && (!r || i.round === r - 1) && show(i));
     const kills = S.utilKills ? dt.kills.filter((k) => !r || k.round === r - 1) : [];
     wrap.innerHTML = utilMap(dt.map, items, r ? kills : [], dt);
   } else {

@@ -39,9 +39,10 @@ Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler) · **Analyse
 **Utility** (aus Replay-Dateien, z. B. Smokes)
 - Liest die Replays (`.vrf`), die du in Valorant unter Karriere → Match herunterlädst. Standardordner: `%LOCALAPPDATA%\VALORANT\Saved\Demos`, in den Einstellungen änderbar. Jede Datei wird einmal im Hintergrund ausgewertet (ein paar Sekunden) und gecacht.
 - Verknüpfung mit dem Match über die Match-ID im Replay-Kopf, also auch für Replays, die du erst Tage später lädst
-- Erkennt jede Fähigkeit mit Zeitpunkt, Position und Standzeit: Smokes, Wände, Flashes und Concussions, Aufklärung, Mollys, Fallen, Heilung, Ultimates. Der Werfer wird über sein Fähigkeiten-Objekt bestimmt, das funktioniert auch bei Spiegel-Picks (z. B. Miks in beiden Teams).
+- Erkennt jede Fähigkeit mit Zeitpunkt, Position und Standzeit, auch Setups aus der Kaufphase. Die Zuordnung der Spielobjekte ist für über 20 Agenten an echten Replays geprüft; angezeigt werden die echten Fähigkeitsnamen aus den Spieldaten. Wo das Replay nur den Wurfort kennt (z. B. Flashes, Drohnen), steht das im Tooltip: Smokes, Wände, Flashes und Concussions, Aufklärung, Mollys, Fallen, Heilung, Ultimates. Der Werfer wird über sein Fähigkeiten-Objekt bestimmt, das funktioniert auch bei Spiegel-Picks (z. B. Miks in beiden Teams).
 - Smokes werden mit den Spielerpositionen aus jedem Kill der Riot-Matchdaten bewertet: zwischen den Teams, zu nah am eigenen Team (gibt dem Gegner Raum) oder tief beim Gegner; geblockte Sichtlinien, Kills und Tode durch den Smoke, gewonnene Duelle in seiner Nähe, Timing gegenüber dem ersten Kill der Runde, Post-Plant
 - Flash, Concuss und Aufklärung: Hat dein Team kurz danach in der Nähe einen Kill gemacht?
+- Filter pro Fähigkeitsart auf der Karte (Shift-Klick: nur diese Art). Stolperdrähte erscheinen als Linie zwischen ihren Ankern.
 - Taktikkarte pro Match mit Rundenfilter: alle Smokes in echter Größe, deine farbig nach Bewertung, Kills mit Schusslinien, optional die Utility der Gegner. Dazu ein Runden-Zeitstrahl mit Standzeit jeder Smoke.
 - Hinweise wie im Coach, pro Agent. Ist ein einzelnes Match gewählt, gelten Kennzahlen und Hinweise nur für dieses Match.
 - Test ohne App: `python -m valoscope.utility <datei.vrf>` zeigt, was im Replay erkannt wurde

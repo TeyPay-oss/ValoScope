@@ -20,7 +20,7 @@ from statistics import median
 from .deaths import attacking_team
 from .i18n import nf, tr
 
-VERSION = 6  # bei Änderungen an der Extraktion hochzählen -> Cache wird neu aufgebaut
+VERSION = 8  # bei Änderungen an der Extraktion hochzählen -> Cache wird neu aufgebaut
 
 # Codename im Spiel -> Anzeigename (Rückfall, wenn valorant-api.com keinen assetPath liefert)
 CODENAMES = {
@@ -38,29 +38,169 @@ CAT_LABEL = {"smoke": "Smokes", "wall": "Wände", "flash": "Flash / Concuss", "r
              "move": "Bewegung", "ult": "Ultimate", "other": "Sonstiges"}
 
 PREFIXES = ("GameObject_", "Gameobject_", "Zone_", "Patch_", "Pawn_", "Projectile_", "Intention_")
-# Hilfsobjekte, die keine eigene Nutzung darstellen
-SKIP = ("SmokeManager", "Wall_Segment", "Reclaim_Orb", "TrajectoryWarning", "ForObservers", "SonarPing",
-        "_PDS", "LoSReveal", "Teleporter_Tether", "RedirectPullArea", "SphereExpansion", "Zamboni",
-        "ConcussPulse", "TidalWave_Chunk", "Killjoy_X_Shockwave", "Projectile_Secondary", "SecondarySpawner",
-        "OrbSpawner", "Trap_Dart", "Satchel_Arming",
-        "Gumshoe_Q_CageTrap")   # abgelegtes Cage-Gerät; gezählt wird die ausgelöste Cage (Zone_…_Cage)
-# Projektile zählen nur, wenn es kein eigenes Wirkungsobjekt gibt (z. B. Flashes)
-PROJECTILE_OK = ("Flash", "Flare", "Divebomb", "PowerWave", "X_Rocket", "RedirectPull_", "FullBendPop",
-                 "Projectile_Primary")
+
+# Geprüft an echten Replays (Objektname-Teilstück -> Kategorie, None = Hilfsobjekt ohne eigene Nutzung).
+# Reihenfolge zählt: das erste passende Teilstück gewinnt, also Spezielles vor Allgemeinem.
+KNOWN = [
+    # Gekko (AggroBot)
+    ("Aggrobot_Reclaim_Orb", None), ("Aggrobot_X_Reclaim", None), ("Projectile_Aggrobot_C_ExplodeyPatch", None),
+    ("Aggrobot_Zamboni", None), ("Aggrobot_OrbSpawner", None), ("Patch_Aggrobot_C_ExplodeyPatch", "damage"),
+    ("Aggrobot_RollyPolly", "ult"), ("Aggrobot_SeekerNade", "flash"), ("DiscTurret_PowerWave", "flash"),
+    # Fade (BountyHunter): Haunt zählt am Auge (LoSReveal), nicht am Projektil beim Werfer
+    ("BountyHunter_E_LoSReveal_Source", "recon"), ("BountyHunter_Divebomb", None),
+    ("BountyHunter_TetherGrenade", None), ("BountyHunter_Tether_SphereExpansion", "flash"),
+    ("BountyHunter_4_WolfHound", "recon"), ("BountyHunter_X_WaveForm", "ult"),
+    # Breach
+    ("Projectile_Breach_4_FusionBlast", None), ("Breach_4_FusionBlast", "damage"),
+    ("Breach_E_SweetSpotFissure", "flash"), ("Breach_Q_ThroughWalls_Flash", "flash"), ("Breach_X_Shockwave", "ult"),
+    # Tejo (Cashew): Raketen zählen am Zielmarker, Explosionen sind Teil davon
+    ("Cashew_4_SonarPing", None), ("Cashew_E_AirStrikeMortar", None), ("Cashew_E_Explosion", None),
+    ("Cashew_E_MapMissileMarker_SecondRocket", None), ("Cashew_E_MapMissileMarker", "damage"),
+    ("Projectile_Cashew_Q_ShellShock", None), ("Cashew_Q_ShellShockGrenade", "flash"),
+    ("Cashew_X_SegmentManager", "ult"), ("Cashew_X_Segment", None), ("Cashew_4_Spider", "recon"),
+    # Raze (Clay)
+    ("Clay_Q_Satchel", None), ("Clay_Q_Explosion", "move"), ("Clay_E_Boomba", "damage"),
+    ("Clay_4_Projectile_Secondary", None), ("Clay_4_Projectile_Primary", "damage"), ("Clay_X_Rocket", "ult"),
+    # Chamber (Deadeye)
+    ("Deadeye_E_Teleporter_Tether", "move"), ("Deadeye_4_Trap_Dart", None), ("Deadeye_E_Trap", "trap"),
+    ("Deadeye_E_Slow", "slow"), ("Gun_Deadeye", None),
+    # Cypher (Gumshoe)
+    ("Gumshoe_4_TripWire", "trap"), ("Gumshoe_Q_CageTrap", None), ("Zone_Gumshoe_Q_Cage", "smoke"),
+    ("Gumshoe_E_CameraTrackingDart", None), ("GumshoeTrackingDart", "recon"), ("Gumshoe_E_PossessableCamera", "recon"),
+    # Sova (Hunter)
+    ("Hunter_4_ExplosiveBolt_Explosion", "damage"), ("Projectile_Hunter", None), ("Hunter_E_Drone_RevealDart", None),
+    ("Hunter_E_Drone", "recon"), ("Hunter_Q_SonarPing", None), ("Hunter_Q_SonarBolt", "recon"),
+    # Miks (Iris)
+    ("Iris_E_Smoke", "smoke"), ("Iris_X_SonicWave", "ult"), ("Thumper_ConcussPulse", None),
+    ("Projectile_Thumper", None), ("Thumper_Concuss", "flash"), ("Thumper_Heal", "heal"),
+    # Killjoy: Nanoswarm zählt bei der Detonation (das liegende Projektil hat nur die Wurfposition)
+    ("Killjoy_4_BeeSwarm_Damage", "damage"), ("Killjoy_4_RemoteBees", None), ("Killjoy_X_Shockwave", None),
+    ("Killjoy_X_Bomb", "ult"), ("Killjoy_E_Turret", "trap"), ("Killjoy_Q_StealthAlarmbot", "trap"),
+    # Harbor (Mage)
+    ("Projectile_Mage", None), ("Mage_4_SplashGrenade", "flash"), ("Mage_E_WorldSmoke", "smoke"),
+    ("Mage_Q_WallManager", "wall"), ("Mage_X_TidalWave_Chunk", None), ("Mage_X_TidalWave", "ult"),
+    # Vyse (Nox)
+    ("Projectile_Nox", None), ("Patch_Nox_BarbedWire", None), ("Nox_BarbedWire", "trap"),
+    ("Nox_StealthingTrap_Flash", "trap"), ("Nox_WallTrap", "trap"), ("Nox_Wall", "wall"), ("Nox_DisarmPulse", "ult"),
+    # Paprika (neuer Agent)
+    ("Paprika_X_ForceModuleProxy", None), ("Paprika_X_ForceProxyManager", None), ("Paprika_X_FullBendPop", None),
+    ("Paprika_E_RedirectPullArea", None), ("Paprika_X_LevitateZone", "ult"), ("Paprika_4_PullBlast", "flash"),
+    ("Paprika_E_RedirectPull", "flash"), ("Paprika_Q_RedirectFlash", "flash"),
+    # Phoenix
+    ("Phoenix_Q_FlameWall_ThroughWall", None), ("Phoenix_Q_FlameWallManager", "wall"), ("Phoenix_X_ResTarget", "ult"),
+    ("Projectile_Phoenix_4_Molotov", None), ("Patch_Phoenix_MolotovFire", "damage"), ("Phoenix_E_FlareCurve", "flash"),
+    # Brimstone (Sarge)
+    ("Sarge_4_SmokeManager", None), ("Projectile_Sarge", None), ("Sarge_4_Smoke", "smoke"),
+    ("Sarge_E_SpeedStim", "move"), ("Sarge_X_OrbitalStrike", "ult"), ("Patch_Sarge_Q_Molotov", "damage"),
+    # Clove (Smonk): auch Smokes nach dem eigenen Tod (PDS) zählen
+    ("Projectile_Smonk", None), ("Smonk_NewSmoke", "smoke"), ("Smonk_Q_DecayExplosion", "damage"),
+    # Yoru (Stealth)
+    ("Stealth_4_Decoy", "other"), ("Stealth_E_TeleporterMoving", "move"), ("Stealth_Q_BounceFlash", "flash"),
+    # Waylay (Terra)
+    ("Projectile_Terra", None), ("Terra_C_TimeSlowGrenade_Explosion", "slow"),
+    ("Terra_E_RewindTime_RewindTarget", "move"), ("Terra_X_DelayedBeam", "ult"),
+    # Sage (Thorne)
+    ("Projectile_Thorne", None), ("Thorne_E_Wall_Segment", None), ("Thorne_E_Wall", "wall"), ("Thorne_4_SlowField", "slow"),
+    # Reyna (Vampire)
+    ("Projectile_Vampire", None), ("Vampire_4_NearsightAOE_Source", "flash"), ("Vampire_Q_Heal", "heal"),
+    # Omen (Wraith): Paranoia hat nur das Projektil
+    ("Wraith_Q_NearsightMissile_TrajectoryWarning", None), ("Projectile_Wraith_Q_NearsightMissile", "flash"),
+    ("Projectile_Wraith_4_Smoke", None), ("Zone_Wraith_4_Smoke", "smoke"), ("Wraith_X_GlobalTeleport", "ult"),
+    # Jett (Wushu)
+    ("Projectile_Wushu", None), ("Wushu_4_SmokeZone", "smoke"),
+]
+# Spiel-Taste der geprüften Objekte (Slot wie bei valorant-api.com: Ability1 = Q, Ability2 = E, Grenade = C,
+# Ultimate = X) -> echter, übersetzter Fähigkeitsname. Die internen Buchstaben im Objektnamen passen nicht zur Taste.
+SLOTS = {
+    "Patch_Aggrobot_C_ExplodeyPatch": "Grenade",
+    "Aggrobot_SeekerNade": "Ability1",
+    "DiscTurret_PowerWave": "Ability2",
+    "Aggrobot_RollyPolly": "Ultimate",
+    "BountyHunter_E_LoSReveal_Source": "Ability2",
+    "BountyHunter_Tether_SphereExpansion": "Ability1",
+    "BountyHunter_4_WolfHound": "Grenade",
+    "BountyHunter_X_WaveForm": "Ultimate",
+    "Breach_4_FusionBlast": "Grenade",
+    "Breach_E_SweetSpotFissure": "Ability2",
+    "Breach_Q_ThroughWalls_Flash": "Ability1",
+    "Breach_X_Shockwave": "Ultimate",
+    "Cashew_E_MapMissileMarker": "Ability2",
+    "Cashew_Q_ShellShockGrenade": "Ability1",
+    "Cashew_X_SegmentManager": "Ultimate",
+    "Cashew_4_Spider": "Grenade",
+    "Clay_Q_Explosion": "Ability1",
+    "Clay_E_Boomba": "Grenade",
+    "Clay_4_Projectile_Primary": "Ability2",
+    "Clay_X_Rocket": "Ultimate",
+    "Deadeye_E_Teleporter_Tether": "Ability2",
+    "Deadeye_E_Trap": "Grenade",
+    "Deadeye_E_Slow": "Grenade",
+    "Gumshoe_4_TripWire": "Grenade",
+    "Zone_Gumshoe_Q_Cage": "Ability1",
+    "GumshoeTrackingDart": "Ability2",
+    "Gumshoe_E_PossessableCamera": "Ability2",
+    "Hunter_4_ExplosiveBolt_Explosion": "Ability1",
+    "Hunter_E_Drone": "Grenade",
+    "Hunter_Q_SonarBolt": "Ability2",
+    "Iris_X_SonicWave": "Ultimate",
+    "Killjoy_4_BeeSwarm_Damage": "Grenade",
+    "Killjoy_X_Bomb": "Ultimate",
+    "Killjoy_E_Turret": "Ability2",
+    "Killjoy_Q_StealthAlarmbot": "Ability1",
+    "Mage_X_TidalWave": "Ultimate",
+    "Nox_BarbedWire": "Grenade",
+    "Nox_StealthingTrap_Flash": "Ability2",
+    "Nox_WallTrap": "Ability1",
+    "Nox_Wall": "Ability1",
+    "Nox_DisarmPulse": "Ultimate",
+    "Paprika_X_LevitateZone": "Ultimate",
+    "Phoenix_Q_FlameWallManager": "Grenade",
+    "Phoenix_X_ResTarget": "Ultimate",
+    "Patch_Phoenix_MolotovFire": "Ability2",
+    "Phoenix_E_FlareCurve": "Ability1",
+    "Sarge_4_Smoke": "Ability2",
+    "Sarge_E_SpeedStim": "Grenade",
+    "Sarge_X_OrbitalStrike": "Ultimate",
+    "Patch_Sarge_Q_Molotov": "Ability1",
+    "Smonk_NewSmoke": "Ability2",
+    "Smonk_Q_DecayExplosion": "Ability1",
+    "Stealth_4_Decoy": "Grenade",
+    "Stealth_E_TeleporterMoving": "Ability2",
+    "Stealth_Q_BounceFlash": "Ability1",
+    "Terra_C_TimeSlowGrenade_Explosion": "Grenade",
+    "Terra_E_RewindTime_RewindTarget": "Ability2",
+    "Terra_X_DelayedBeam": "Ultimate",
+    "Thorne_E_Wall": "Grenade",
+    "Thorne_4_SlowField": "Ability1",
+    "Vampire_4_NearsightAOE_Source": "Grenade",
+    "Vampire_Q_Heal": "Ability1",
+    "Projectile_Wraith_Q_NearsightMissile": "Ability1",
+    "Zone_Wraith_4_Smoke": "Ability2",
+    "Wraith_X_GlobalTeleport": "Ultimate",
+    "Wushu_4_SmokeZone": "Grenade",
+}
+KNOWN_CODES = {"AggroBot", "BountyHunter", "Breach", "Cashew", "Clay", "Deadeye", "Gumshoe", "Hunter", "Iris",
+               "Killjoy", "Mage", "Nox", "Paprika", "Phoenix", "Sarge", "Smonk", "Stealth", "Terra", "Thorne",
+               "Vampire", "Wraith", "Wushu"}
+
+# Rückfall für Agenten ohne geprüfte Tabelle (Astra, Viper, Skye, KAY/O, Neon, Iso, Deadlock …)
+SKIP = ("Manager_", "Segment", "Reclaim", "TrajectoryWarning", "ForObservers", "SonarPing", "RedirectPullArea",
+        "Chunk", "Shockwave", "Secondary", "Spawner", "_Dart_", "Arming", "Proxy")
+PROJECTILE_OK = ("Flash", "Flare", "Nearsight", "Rocket")
 RULES = [
     ("trap", ("WallTrap", "BarbedWire", "Trap", "Turret", "Alarmbot", "RemoteBees", "Tripwire")),
-    ("ult", ("_X_", "RollyPolly")),
-    ("smoke", ("Smoke", "Cage")),        # Cypher-Cage blockt die Sicht wie ein Smoke
+    ("ult", ("_X_",)),
+    ("smoke", ("Smoke", "Cage")),
+    ("flash", ("Flash", "Flare", "Nearsight", "Concuss", "Fissure", "Blind", "Stun", "Tether", "Suppress")),
     ("wall", ("Wall",)),
     ("heal", ("Heal",)),
-    ("flash", ("Flash", "Flare", "Nearsight", "Concuss", "Fissure", "FusionBlast", "PowerWave", "SeekerNade",
-               "Blind", "RedirectPull", "PullBlast", "LevitateZone")),
-    ("recon", ("Sonar", "RevealDart", "Drone", "WolfHound", "Divebomb", "Recon", "Camera")),
+    ("recon", ("Sonar", "Reveal", "Drone", "Recon", "Camera", "Dog", "Spider", "Wolf")),
     ("slow", ("Slow",)),
-    ("move", ("Teleport", "Dash", "RewindTime", "Clay_Q_", "Decoy", "SpeedStim")),
-    ("damage", ("Molotov", "Explosive", "BeeSwarm", "ExplodeyPatch", "Decay", "Explosion", "Boomba",
-                "Projectile_Primary", "SplashGrenade")),
+    ("move", ("Teleport", "Dash", "Rewind", "Decoy", "Stim", "Blink")),
+    ("damage", ("Molotov", "Explosive", "Explosion", "Damage", "Grenade", "Snakebite", "Acid", "Mortar")),
 ]
+# Objekte, deren Startposition der Ort des Werfers ist (Projektile, losgeschickte Pawns), nicht der Wirkort
+CASTER_POS = ("Projectile_", "Drone", "WolfHound", "SeekerNade", "Boomba", "Spider", "Decoy", "RollyPolly")
 # Kategorien mit Wirkungsprüfung: (Zeitfenster s nach dem Einsatz, Radius in Einheiten); None = Standzeit
 RATED = {"flash": (4.0, 2500), "recon": (7.0, 2500), "damage": (6.0, 1200), "slow": (6.0, 1500),
          "trap": (None, 1500)}
@@ -71,21 +211,38 @@ DEFAULT_RADIUS = 420
 _CODE_RE = re.compile(r"/Game/Characters/([^/]+)/")
 
 
-def classify(name: str) -> str | None:
-    """Kategorie eines Fähigkeiten-Objekts. Schreibweisen variieren (TripWire/Tripwire) -> ohne Groß/klein."""
+def classify(name: str, code: str = "") -> str | None:
+    """Kategorie eines Fähigkeiten-Objekts oder None (kein eigener Einsatz).
+
+    Erst die geprüfte Tabelle, dann Stichworte. Schreibweisen variieren (TripWire/Tripwire) -> ohne Groß/klein."""
     if not name.startswith(PREFIXES):
         return None
     low = name.lower()
-    if any(s.lower() in low for s in SKIP):
+    for key, cat in KNOWN:
+        if key.lower() in low:
+            return cat
+    if code in KNOWN_CODES:
+        return "other"          # bekannter Agent, aber unbekanntes Objekt: zeigen, nicht falsch einordnen
+    if any(k.lower() in low for k in SKIP):
         return None
-    if name.startswith("Projectile_") and not any(s.lower() in low for s in PROJECTILE_OK):
+    if name.startswith("Projectile_") and not any(k.lower() in low for k in PROJECTILE_OK):
         return None
-    if "powerwave" in low:       # Gekko Dizzy heißt intern "DiscTurret" – ist aber ein Blend
-        return "flash"
     for cat, keys in RULES:
         if any(k.lower() in low for k in keys):
             return cat
     return "other"
+
+
+def slot_of(name: str) -> str | None:
+    low = name.lower()
+    for key, slot in SLOTS.items():
+        if key.lower() in low:
+            return slot
+    return "Ultimate" if "_x_" in low else None
+
+
+def at_caster(name: str) -> bool:
+    return any(k.lower() in name.lower() for k in CASTER_POS)
 
 
 def pretty(name: str, code: str) -> str:
@@ -105,7 +262,7 @@ def extract(path: str) -> dict:
     from .ue_replay import ActorTracker
 
     rf = ReplayFile(path)
-    tracker = ActorTracker(lambda n: n.startswith(("Ability_", "Projectile_")) or classify(n) is not None,
+    tracker = ActorTracker(lambda n: n.startswith(("Ability_", "Projectile_")) or n.startswith(PREFIXES),
                            want_props=())
     updates: dict[int, list[float]] = defaultdict(list)
 
@@ -144,12 +301,13 @@ def extract(path: str) -> dict:
         code = m.group(1)
         if a["archetype"].startswith("Projectile_") and a["closed"] is not None:
             projectiles[code].append((a["t"], a["closed"]))
-        cat = classify(a["archetype"])
-        if cat is None:
+        cat = classify(a["archetype"], code)
+        if cat is None or a["t"] < 1.0:   # vorbereitete Objekte vom Matchstart sind keine Einsätze
             continue
         end = a["closed"] if a["closed"] is not None else end_time
         raw.append({"t": round(a["t"], 2), "end": round(end, 2), "code": code, "cat": cat,
-                    "name": pretty(a["archetype"], code), "obj": a["archetype"],
+                    "name": pretty(a["archetype"], code), "obj": a["archetype"], "cast": at_caster(a["archetype"]),
+                    "slot": slot_of(a["archetype"]),
                     "x": round(a["loc"][0], 1), "y": round(a["loc"][1], 1), "z": round(a["loc"][2], 1)})
     raw.sort(key=lambda u: u["t"])
 
@@ -170,7 +328,7 @@ def extract(path: str) -> dict:
         for prev in reversed(util[-12:]):
             if u["t"] - prev["t"] > 1.0:
                 break
-            if prev["code"] == u["code"] and prev["cat"] == u["cat"] and \
+            if prev["obj"] == u["obj"] and \
                     math.hypot(prev["x"] - u["x"], prev["y"] - u["y"]) < 600:
                 dup = prev
                 break
@@ -346,12 +504,10 @@ def evaluate(rep: dict, md: dict, me: str, agent_code_of: dict) -> dict:
         if r >= n_rounds:
             continue
         rt = u["t"] - starts[r] - offs[r]
-        if rt < -1:  # in der Kaufphase (z. B. Fähigkeit im Spawn ausprobiert)
-            continue
         side = "attack" if attacking_team(r) == team else "defense"
         it = {"t": u["t"], "end": u["end"], "round": r, "rt": round(rt, 1), "dur": round(u["end"] - u["t"], 1),
               "code": u["code"], "cat": u["cat"], "name": u["name"], "x": u["x"], "y": u["y"],
-              "x1": u.get("x1"), "y1": u.get("y1"), "x2": u.get("x2"), "y2": u.get("y2"),
+              "cast": u.get("cast"), "buy": rt < 0, "slot": u.get("slot"), "x1": u.get("x1"), "y1": u.get("y1"), "x2": u.get("x2"), "y2": u.get("y2"),
               "owner": owner, "mine": owner == me, "ally": team == my_team, "side": side,
               "post_plant": r in plant_rt and rt > plant_rt[r]}
         if u["cat"] == "smoke":
