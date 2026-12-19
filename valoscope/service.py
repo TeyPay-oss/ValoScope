@@ -205,6 +205,7 @@ class Service:
             "queue": self.qn(queue),
             "queue_id": queue,
             "map": self.content.map(match.get("MapID")),
+            "map_id": match.get("MapID") or "",
             "server": (match.get("GamePodID") or "").split("-")[-2] if match.get("GamePodID") else "",
             "act": self.content.act_label(self.content.current_act),
             "players": players,
@@ -278,10 +279,67 @@ class Service:
                 if not p["hidden"] and self.config.get("live_form", True):
                     self._set_player(key, p["puuid"], form=self._form(p["puuid"]))
                 self._set_player(key, p["puuid"], loading=False)
+
+            # Gegner-Scouting (Einstellung, nur im laufenden Spiel – vorher kennt man die Gegner nicht)
+            if key[0] == "INGAME" and self.config.get("scout_enemies", False):
+                self._scout_lobby(key, players)
         except RiotNotRunning:
             pass
         except Exception:
             self.log("Fehler beim Laden der Spielerdaten:\n" + traceback.format_exc())
+
+    # ---------------------------------------------------------------- Scouting
+    def _scout_lobby(self, key, players: list[dict]) -> None:
+        from .scout import team_summary
+        enemies = [p for p in players if p["side"] == "enemy" and not p["hidden"]]
+        for p in enemies:
+            self._set_player(key, p["puuid"], scout={"loading": True})
+        profiles = []
+        for p in enemies:
+            if self._live_key != key:
+                return
+            try:
+                prof = self._scout(p["puuid"], self.live.get("map_id", ""), p["agent_id"])
+            except RiotNotRunning:
+                raise
+            except Exception:
+                self.log("Scouting fehlgeschlagen:\n" + traceback.format_exc())
+                prof = {"n": 0, "tips": [], "error": True}
+            profiles.append(prof)
+            self._set_player(key, p["puuid"], scout=prof)
+        with self._lock:
+            if self._live_key == key:
+                self.live["scout_team"] = team_summary(profiles, self.lang)
+                self.live_version += 1
+
+    def scout_now(self) -> None:
+        """Scouting für das laufende Match nachholen (z. B. nach Einschalten in den Einstellungen)."""
+        with self._lock:
+            key, live = self._live_key, self.live
+        if not key or key[0] != "INGAME" or not live.get("players"):
+            return
+        players = [dict(p) for p in live["players"]]
+
+        def run():
+            try:
+                self._scout_lobby(key, players)
+            except Exception:
+                self.log("Scouting fehlgeschlagen:\n" + traceback.format_exc())
+        threading.Thread(target=run, daemon=True, name="scout").start()
+
+    def _scout(self, puuid: str, map_id: str, agent_id: str) -> dict:
+        from .scout import SCOUT_QUEUES, profile
+        cache = self.__dict__.setdefault("_scout_cache", {})
+        hit = cache.get(puuid)
+        if hit and time.time() - hit[0] < 900:
+            matches = hit[1]
+        else:
+            n = max(3, min(10, int(self.config.get("scout_matches", 6))))
+            hist = (self.client.match_history(puuid, 0, 20) or {}).get("History", [])
+            ids = [h["MatchID"] for h in hist if (h.get("QueueID") or "") in SCOUT_QUEUES][:n]
+            matches = [m for m in (self._get_match(i) for i in ids) if m and m.get("matchInfo")]
+            cache[puuid] = (time.time(), matches)
+        return profile(matches, puuid, map_id, agent_id, self.content, self.lang)
 
     def _load_skins(self, key, match_id: str) -> None:
         weapon_name = self.config.get("skin_weapon", "Vandal").lower()
@@ -572,7 +630,6 @@ class Service:
         return out
 
     def utility(self, queue: str = "all", limit: int = 50, agent_id: str = "", match_id: str = "") -> dict:
-        from .deaths import attacking_team
         from .utility import CAT_LABEL, evaluate, summarize
         me = self.client.puuid
         idx = self.replay_index()

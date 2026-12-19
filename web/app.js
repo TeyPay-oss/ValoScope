@@ -318,9 +318,10 @@ async function renderLive() {
       ${tug}
     </div>
     ${teamTable(t("Dein Team"), allies, "ally", d.state, lobby)}
-    ${enemies.length ? teamTable(t("Gegner"), enemies, "enemy", d.state, lobby) : ""}
+    ${enemies.length ? scoutCard(d, enemies) + teamTable(t("Gegner"), enemies, "enemy", d.state, lobby) : ""}
     <div class="foot" data-a><span>${t("Klicke auf einen Spieler für Details. Spieler im Streamer-Modus bleiben anonym.")}</span>${legend(t("der Lobby-Schnitt"))}</div>`;
   $$("tr[data-puuid]", v).forEach((tr) => tr.addEventListener("click", () => showPlayer(tr.dataset.puuid, d)));
+  bindTips(v);
   finishRender();
 }
 
@@ -337,7 +338,7 @@ function teamTable(title, players, side, state, lobby) {
     const afk = p.form && p.form.afk ? `<span class="chip warn" title="${t("AFK-Strafen in den letzten Matches")}">AFK ${p.form.afk}</span>` : "";
     const wr = p.act ? (p.act.wr !== null ? `${cv(p.act.wr, 50, p.act.wr + "%", { abs: true, scale: 12, label: t("Neutral"), baseText: "50%" })}<div class="sub">${t("{n} Spiele", { n: p.act.games })}</div>` : "–") : p.hidden ? "–" : `<span class="skel" style="width:30px"></span>`;
     return `<tr class="${p.me ? "me" : ""} ${p.hidden ? "" : "clickable"}" ${p.hidden ? "" : `data-puuid="${esc(p.puuid)}" tabindex="0"`} data-a>
-      <td><div class="agent">${agentIcon(p.agent, state === "PREGAME" && !p.locked ? "pending" : "")}<div style="min-width:0"><div class="${fresh(p.puuid, "n", p.name)}">${nameCell(p)}</div><div class="sub">${esc(p.agent.name)}${state === "PREGAME" ? (p.locked ? ", " + t("gelockt") : ", " + t("wählt noch")) : ""}</div></div></div></td>
+      <td><div class="agent">${agentIcon(p.agent, state === "PREGAME" && !p.locked ? "pending" : "")}<div style="min-width:0"><div class="${fresh(p.puuid, "n", p.name)}">${nameCell(p)}</div><div class="sub">${esc(p.agent.name)}${state === "PREGAME" ? (p.locked ? ", " + t("gelockt") : ", " + t("wählt noch")) : ""}</div>${scoutTags(p)}</div></div></td>
       <td class="${fresh(p.puuid, "r", p.rank)}">${rankBadge(p.rank, rr)}</td>
       <td class="${fresh(p.puuid, "p", p.peak)}">${p.peak ? rankBadge(p.peak, `<div class="sub">${esc(p.peak.act || "")}</div>`) : p.hidden ? `<span class="faint">–</span>` : `<span class="skel"></span>`}</td>
       <td class="num">${wr}</td>
@@ -350,6 +351,58 @@ function teamTable(title, players, side, state, lobby) {
   return `<div class="team"><div class="team-title ${side}" data-a><span class="name">${title}</span><span class="avg">${aT ? t("Ø Rang {rank}", { rank: esc(tierName(aT)) }) : ""}</span></div>
     <table class="players ${side}"><colgroup><col style="width:19%"><col style="width:11%"><col style="width:14%"><col style="width:6%"><col style="width:12%"><col style="width:17%"><col style="width:5%"><col style="width:10%"><col style="width:110px"></colgroup>
     <thead><tr><th>${t("Spieler")}</th><th>${t("Rang")}</th><th>${t("Peak")}</th><th>${t("Act-WR")}</th><th>${t("Form, letzte 10")}</th><th>${t("Letztes Match")}</th><th>${t("Level")}</th><th>${t("Skin")}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+
+// ---------------------------------------------------------------- Gegner-Scouting
+function scoutTip(x) { return `<b>${esc(x.title)}</b><br>${esc(x.text)}${x.hint ? `<br><span class='tip-hint'>${esc(x.hint)}</span>` : ""}`; }
+function scoutTags(p) {
+  if (p.side !== "enemy" || !p.scout) return "";
+  if (p.scout.loading) return `<div class="scout-tags"><span class="skel" style="width:90px;height:16px"></span></div>`;
+  const tips = p.scout.tips || [];
+  if (!tips.length) return p.scout.n ? `<div class="scout-tags"><span class="stag none" data-tip="${esc(t("Keine deutlichen Auffälligkeiten in den letzten {n} Matches.", { n: p.scout.n }))}">${t("unauffällig")}</span></div>` : "";
+  const shown = tips.slice(0, 3).map((x) => `<span class="stag ${x.kind}" data-tip="${esc(scoutTip(x))}">${esc(x.tag)}</span>`).join("");
+  const more = tips.length > 3 ? `<span class="stag more" data-tip="${esc(tips.slice(3).map(scoutTip).join("<br><br>"))}">+${tips.length - 3}</span>` : "";
+  return `<div class="scout-tags">${shown}${more}</div>`;
+}
+function scoutCard(d, enemies) {
+  const scouted = enemies.filter((p) => p.scout);
+  if (!scouted.length) return "";
+  const loading = scouted.some((p) => p.scout.loading);
+  const n = Math.max(0, ...scouted.map((p) => p.scout.n || 0));
+  const lines = (d.scout_team || []).map((l) => `<li>${esc(l)}</li>`).join("");
+  const hidden = enemies.filter((p) => p.hidden).length;
+  const body = loading
+    ? `<div class="muted">${t("Lade die letzten Matches der Gegner …")}</div>`
+    : lines ? `<ul class="scout-sum">${lines}</ul>` : `<div class="muted">${t("Keine teamweiten Auffälligkeiten. Details stehen an den einzelnen Spielern.")}</div>`;
+  return `<div class="card scout-card" data-a>${cardHead(t("Gegner-Scouting"), n ? t("aus den letzten {n} Matches je Spieler", { n }) : "",
+      `<span class="legend"><span><i style="background:var(--better)"></i>${t("Schwäche")}</span><span><i style="background:var(--enemy)"></i>${t("Stärke")}</span><span><i style="background:#8592b0"></i>${t("Spielweise")}</span></span>`)}
+    ${body}${hidden ? `<div class="faint" style="font-size:12px;margin-top:8px">${t("{n} Gegner im Streamer-Modus werden nicht analysiert.", { n: hidden })}</div>` : ""}</div>`;
+}
+function scoutMap(m, evs) {
+  if (!m || m.xm === undefined || m.xm === null || !evs.length) return "";
+  const pos = (x, y) => [(y * m.xm + m.xa) * 100, (x * m.ym + m.ya) * 100];
+  const img = m.minimap ? `<image href="${esc(m.minimap)}" x="0" y="0" width="100" height="100" opacity=".55"/>` : "";
+  const dots = evs.map((e) => {
+    const [x, y] = pos(e.x, e.y);
+    const tip = `${e.t === "k" ? t("Kill") : t("Tod")} · ${e.side === "attack" ? t("Angriff") : t("Verteidigung")} · ${fmt(e.s, 0)} s`;
+    return e.t === "k"
+      ? `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r=".9" class="sm-k ${e.side}" data-tip="${esc(tip)}"/>`
+      : `<path d="M${x - 0.8} ${y - 0.8}L${x + 0.8} ${y + 0.8}M${x + 0.8} ${y - 0.8}L${x - 0.8} ${y + 0.8}" class="sm-d ${e.side}" data-tip="${esc(tip)}"/>`;
+  }).join("");
+  return `<svg viewBox="0 0 100 100" class="dmap scout-map">${img}${dots}</svg>`;
+}
+function scoutSection(p, live) {
+  const sc = p && p.scout;
+  if (!sc || sc.loading || !sc.n) return "";
+  const tips = (sc.tips || []).map((x) => `<div class="insight ${x.kind === "weak" ? "strong" : x.kind === "strong" ? "threat" : "info"}"><div class="i-title">${esc(x.title)}</div><div class="i-text">${esc(x.text)}</div>${x.hint ? `<div class="i-text i-hint">${esc(x.hint)}</div>` : ""}</div>`).join("")
+    || `<div class="muted">${t("Keine deutlichen Auffälligkeiten in den letzten {n} Matches.", { n: sc.n })}</div>`;
+  const map = sc.map_events?.length ? `<div class="card">${cardHead(t("Auf {map}", { map: esc(live.map?.name || "") }), t("{n} Matches auf dieser Map", { n: sc.map_matches }))}${scoutMap(live.map, sc.map_events)}
+      <div class="foot"><span class="legend"><span><i style="background:var(--signal)"></i>${t("Angriff")}</span><span><i style="background:var(--ally)"></i>${t("Verteidigung")}</span><span>● ${t("Kill")}</span><span>✕ ${t("Tod")}</span></span></div></div>` : "";
+  return `<div class="grid ${map ? "g3" : ""}" style="margin-bottom:16px">
+    <div class="card">${cardHead(t("Scouting"), t("{n} Matches, {r} Runden – verglichen mit allen Spielern dieser Matches", { n: sc.n, r: sc.rounds }))}
+      <div class="stat-line tight" style="margin:0 0 12px"><span>K/D <b>${fmt(sc.kd, 2)}</b></span><span>HS <b>${sc.hs ?? "–"}%</b></span><span>${t("Erster Kill")} <b>${sc.fk}%</b></span><span>${t("Erster Tod")} <b>${sc.fd}%</b></span></div>
+      <div class="ins-list">${tips}</div></div>${map}</div>`;
 }
 
 async function showPlayer(puuid, live) {
@@ -368,6 +421,7 @@ async function showPlayer(puuid, live) {
   openModal(`
     <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px">${agentIcon(p?.agent)}<div><h2>${esc(d.name || p?.name || "")}</h2><div class="muted">${esc(p?.agent?.name || "")}${p?.level ? `, ${t("Level")} ${p.level}` : ""}</div></div>
       <div style="margin-left:auto;display:flex;gap:28px">${rankBadge(d.rank, `<div class="sub">${t("{rr} RR, aktuell", { rr: d.rank.rr })}</div>`)}${d.peak ? rankBadge(d.peak, `<div class="sub">${t("Peak in {act}", { act: esc(d.peak.act || "") })}</div>`) : ""}</div></div>
+    ${scoutSection(p, live)}
     <div class="grid g3">
       <div class="card">${cardHead(t("Letzte Matches"), t("gegen den eigenen Schnitt"))}${rows ? `<table class="data"><thead><tr><th>${t("Agent")}</th><th>${t("Map")}</th><th>${t("Ergebnis")}</th><th class="r">K/D/A</th><th class="r">K/D</th><th class="r">ACS</th><th class="r">ADR</th><th class="r">HS%</th><th class="r">KAST</th><th class="r">RR</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="muted">${t("Keine Competitive-Matches gefunden.")}</div>`}
         <div style="margin-top:14px">${formSpark(d.form.rr)}</div></div>
@@ -973,6 +1027,10 @@ async function renderSettings() {
         <select data-k="skin_weapon">${["Vandal", "Phantom", "Operator", "Sheriff", "Ghost", "Spectre", "Classic", "Melee"].map((w) => `<option ${w === c.skin_weapon ? "selected" : ""}>${w}</option>`).join("")}</select></div>
       <div class="setting"><div><div>${t("Form der Spieler laden")}</div><div class="desc">${t("RR-Verlauf und letztes Match jedes Spielers. Das braucht mehr Anfragen an Riot.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="live_form" ${c.live_form ? "checked" : ""}><span></span></label></div>
+      <div class="setting"><div><div>${t("Gegner-Scouting")}</div><div class="desc">${t("Lädt im laufenden Match die letzten Matches jedes Gegners und zeigt Stärken und Schwächen. Braucht etwa eine Minute und viele Anfragen an Riot. Spieler im Streamer-Modus werden nicht analysiert.")}</div></div>
+        <label class="switch"><input type="checkbox" data-k="scout_enemies" ${c.scout_enemies ? "checked" : ""}><span></span></label></div>
+      <div class="setting"><div><div>${t("Matches pro Gegner")}</div><div class="desc">${t("Mehr Matches = verlässlichere Hinweise, aber längere Ladezeit (3 bis 10)")}</div></div>
+        <input type="number" min="3" max="10" data-k="scout_matches" value="${c.scout_matches ?? 6}" style="width:70px"></div>
       <div class="setting"><div><div>${t("Match-Details pro Spieler")}</div><div class="desc">${t("Wie viele vergangene Matches pro Spieler live ausgewertet werden (1 bis 3 empfohlen)")}</div></div>
         <input type="number" min="0" max="5" data-k="live_form_matches" value="${c.live_form_matches}" style="width:70px"></div>
     </div>

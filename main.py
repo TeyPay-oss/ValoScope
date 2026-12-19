@@ -29,6 +29,8 @@ DEFAULT_CONFIG = {
     "live_form_matches": 1,       # wie viele Match-Details pro Spieler live (mehr = mehr Requests)
     "replay_folder": "",          # leer = %LOCALAPPDATA%\\VALORANT\\Saved\\Demos
     "ui_language": "de",          # de, en, fr, ru – Oberfläche, Hinweise und Agenten-/Map-Namen
+    "scout_enemies": False,       # Gegner-Scouting im Live-Match (lädt die letzten Matches der Gegner)
+    "scout_matches": 6,           # wie viele Matches pro Gegner (3–10)
     "update_check": True,         # beim Start auf GitHub nach einer neuen Version suchen
 }
 

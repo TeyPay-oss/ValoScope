@@ -15,6 +15,12 @@ Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler) · **Analyse
 - „2× gesehen“: Spieler, die dir schon begegnet sind (Mitspieler oder Gegner)
 - Klick auf einen Spieler: die letzten 5 Matches mit ADR und KAST sowie der Rang-Verlauf über alle Acts
 
+**Gegner-Scouting** (optional, in den Einstellungen einschalten)
+- Lädt im laufenden Match die letzten Matches jedes Gegners (3–10, einstellbar) und vergleicht ihn mit allen anderen Spielern aus diesen Matches, also ungefähr auf seinem Rang
+- Zeigt nur deutliche Auffälligkeiten als kleine Markierungen unter dem Namen: Schwächen (grün, z. B. „stirbt oft als Erster“, „verliert Nahkämpfe“, „selten auf diesem Agenten“), Stärken (rot, z. B. Entry, hohe Kopftreffer-Quote, Operator) und Spielweise (früh aktiv, spät/Lurker) – jeweils mit Zahlen und einem Tipp
+- Team-Fazit über der Gegner-Tabelle und im Spieler-Fenster seine Kills und Tode auf der aktuellen Map
+- Startet erst im laufenden Spiel (in der Agentenauswahl sind die Gegner noch nicht bekannt) und braucht etwa eine Minute. Spieler im Streamer-Modus werden nicht analysiert.
+
 **Mitspieler** (wie bei tracker.gg)
 - Mit wem du am häufigsten in der Party spielst: Spiele zusammen, Winrate zusammen im Vergleich zu deinem Schnitt, deine und ihre K/D, ACS, ADR und HS%, Lieblingsagent und beste gemeinsame Map
 - Winrate in der Solo-Queue im Vergleich
@@ -117,6 +123,7 @@ Riot Client (lokal)          Riot-Server (pd / glz / shared)        valorant-api
 | `valoscope/deaths.py` | Todes-Analyse (Kopftreffer, One-Taps, Waffen, Distanz, Positionen) |
 | `valoscope/replay.py` | Replay-Datei: Kopf (Match-ID, Zeit, Map), Chunks, Ereignisse, Oodle-Entpacken |
 | `valoscope/ue_replay.py` | Unreal-Netzwerkstrom: Frames, Pakete, Bunches, Objekt-IDs, Actor-Spawns mit Position |
+| `valoscope/scout.py` | Gegner-Scouting: Profil aus den letzten Matches, Vergleich mit der Lobby, Hinweise |
 | `valoscope/utility.py` | Utility erkennen, Werfer zuordnen, Smokes und Support bewerten, Hinweise |
 | `valoscope/db.py` | SQLite-Schema |
 | `valoscope/mock.py` | Demo-Modus mit simulierten Daten |

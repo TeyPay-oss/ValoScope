@@ -399,6 +399,26 @@ window.I18N = {
   "Im Release fehlt die ValoScope.exe oder ihre Prüfsumme.": ["The release is missing ValoScope.exe or its checksum.", "Il manque ValoScope.exe ou sa somme de contrôle dans la version.", "В релизе нет ValoScope.exe или её контрольной суммы."],
   "Kennzahlen und Hinweise gelten nur für dieses Match.": ["Stats and tips refer to this match only.", "Les stats et conseils ne concernent que ce match.", "Показатели и советы относятся только к этому матчу."],
   "{r} Runden": ["{r} rounds", "{r} manches", "{r} раундов"],
+  // Gegner-Scouting
+  "Auf {map}": ["On {map}", "Sur {map}", "На {map}"],
+  "Erster Kill": ["First kill", "Premier kill", "Первое убийство"],
+  "Erster Tod": ["First death", "Première mort", "Первая смерть"],
+  "Gegner-Scouting": ["Enemy scouting", "Analyse des adversaires", "Разведка противников"],
+  "Keine deutlichen Auffälligkeiten in den letzten {n} Matches.": ["Nothing stands out in the last {n} matches.", "Rien de marquant sur les {n} derniers matchs.", "Ничего заметного за последние {n} матчей."],
+  "Keine teamweiten Auffälligkeiten. Details stehen an den einzelnen Spielern.": ["Nothing stands out team-wide. Details are shown on each player.", "Rien de marquant pour l'équipe. Les détails sont sur chaque joueur.", "По команде ничего заметного. Подробности — у каждого игрока."],
+  "Lade die letzten Matches der Gegner …": ["Loading the enemies' recent matches …", "Chargement des derniers matchs des adversaires …", "Загрузка последних матчей противников …"],
+  "Lädt im laufenden Match die letzten Matches jedes Gegners und zeigt Stärken und Schwächen. Braucht etwa eine Minute und viele Anfragen an Riot. Spieler im Streamer-Modus werden nicht analysiert.": ["During a match, loads each enemy's recent matches and shows strengths and weaknesses. Takes about a minute and many requests to Riot. Players in streamer mode are not analysed.", "Pendant un match, charge les derniers matchs de chaque adversaire et affiche forces et faiblesses. Prend environ une minute et beaucoup de requêtes à Riot. Les joueurs en mode streamer ne sont pas analysés.", "Во время матча загружает последние матчи каждого противника и показывает сильные и слабые стороны. Занимает около минуты и много запросов к Riot. Игроки в режиме стримера не анализируются."],
+  "Matches pro Gegner": ["Matches per enemy", "Matchs par adversaire", "Матчей на противника"],
+  "Mehr Matches = verlässlichere Hinweise, aber längere Ladezeit (3 bis 10)": ["More matches = more reliable tips, but longer loading (3 to 10)", "Plus de matchs = conseils plus fiables, mais chargement plus long (3 à 10)", "Больше матчей = надёжнее советы, но дольше загрузка (от 3 до 10)"],
+  "Schwäche": ["Weakness", "Faiblesse", "Слабость"],
+  "Scouting": ["Scouting", "Analyse", "Разведка"],
+  "Spielweise": ["Playstyle", "Style de jeu", "Стиль игры"],
+  "Stärke": ["Strength", "Force", "Сильная сторона"],
+  "aus den letzten {n} Matches je Spieler": ["from each player's last {n} matches", "sur les {n} derniers matchs de chaque joueur", "по последним {n} матчам каждого"],
+  "unauffällig": ["nothing notable", "rien de notable", "ничего заметного"],
+  "{n} Gegner im Streamer-Modus werden nicht analysiert.": ["{n} enemies in streamer mode are not analysed.", "{n} adversaires en mode streamer ne sont pas analysés.", "Противники в режиме стримера ({n}) не анализируются."],
+  "{n} Matches auf dieser Map": ["{n} matches on this map", "{n} matchs sur cette carte", "{n} матчей на этой карте"],
+  "{n} Matches, {r} Runden – verglichen mit allen Spielern dieser Matches": ["{n} matches, {r} rounds – compared with all players in those matches", "{n} matchs, {r} manches – comparé à tous les joueurs de ces matchs", "{n} матчей, {r} раундов – в сравнении со всеми игроками этих матчей"],
 };
 var I18N = window.I18N;
 if (typeof module !== "undefined") module.exports = window.I18N;

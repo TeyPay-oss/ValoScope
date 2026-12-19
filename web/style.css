@@ -548,3 +548,23 @@ svg.umap .u-smoke:not(.mine) { stroke-dasharray: 1 .7; }
 a.btn { display: inline-block; text-decoration: none; color: inherit; }
 .setting .desc a { color: var(--ally); }
 .scope-note { margin: -4px 0 14px; font-size: 13px; color: var(--signal); }
+
+/* ================================================================ Gegner-Scouting */
+.scout-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.stag { font-family: var(--display); font-weight: 600; font-size: 11px; padding: 2px 7px; border-radius: 5px; white-space: nowrap; cursor: help;
+  border: 1px solid transparent; }
+.stag.weak { color: var(--better); background: rgba(91, 228, 155, .1); border-color: rgba(91, 228, 155, .35); }
+.stag.strong { color: var(--enemy); background: rgba(255, 93, 115, .1); border-color: rgba(255, 93, 115, .35); }
+.stag.info, .stag.more { color: #b9c4e0; background: var(--slate-2); border-color: var(--slate-3); }
+.stag.none { color: var(--text-muted); background: transparent; border-color: var(--slate-3); }
+.scout-card { margin: 18px 0 10px; }
+.scout-sum { margin: 0; padding-left: 18px; line-height: 1.7; }
+.ins-list { display: flex; flex-direction: column; gap: 8px; }
+.insight.threat::before { background: var(--enemy); }
+.i-hint { margin-top: 4px; color: var(--text-secondary); font-style: italic; }
+.tooltip .tip-hint { color: var(--signal); }
+svg.scout-map { max-width: 360px; }
+svg.scout-map .sm-k { stroke: var(--ink); stroke-width: .2; }
+svg.scout-map .sm-k.attack { fill: var(--signal); } svg.scout-map .sm-k.defense { fill: var(--ally); }
+svg.scout-map .sm-d { fill: none; stroke-width: .45; stroke-linecap: round; }
+svg.scout-map .sm-d.attack { stroke: var(--signal); } svg.scout-map .sm-d.defense { stroke: var(--ally); }

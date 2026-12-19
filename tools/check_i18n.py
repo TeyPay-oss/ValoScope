@@ -48,7 +48,7 @@ def frontend_dict():
 
 def backend_keys():
     keys = set()
-    for fn in ("coach.py", "deaths.py", "service.py", "riot.py", "i18n.py", "utility.py"):
+    for fn in ("coach.py", "deaths.py", "service.py", "riot.py", "i18n.py", "utility.py", "scout.py"):
         tree = ast.parse(open(os.path.join(ROOT, "valoscope", fn), encoding="utf8").read())
         for node in ast.walk(tree):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):

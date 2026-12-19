@@ -139,7 +139,12 @@ class MockClient:
         return {"Matches": self.comp_updates[puuid][start:end]}
 
     def match_history(self, puuid, start=0, end=20):
-        return {"History": [{"MatchID": h["matchInfo"]["matchId"]} for h in self.history[start:end]]}
+        if puuid != ME:  # andere Spieler: ihre eigenen (simulierten) Matches
+            r = random.Random(puuid + "hist")
+            ups = [self._fake_match_for(puuid, r, k) for k in range(start, min(end, 10))]
+            return {"History": [{"MatchID": u["MatchID"], "QueueID": "competitive"} for u in ups]}
+        return {"History": [{"MatchID": h["matchInfo"]["matchId"], "QueueID": h["matchInfo"]["queueID"]}
+                            for h in self.history[start:end]]}
 
     def match_details(self, match_id):
         time.sleep(0.02)
