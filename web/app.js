@@ -1131,7 +1131,7 @@ async function renderSettings() {
         <input type="number" min="0" max="5" data-k="live_form_matches" value="${c.live_form_matches}" style="width:70px"></div>
     </div>
     <div class="card" data-a>${cardHead(t("Daten"))}
-      <div class="setting"><div><div>${t("Match-History synchronisieren")}</div><div class="desc">${t("Lädt deine letzten 20 Matches. Das passiert auch automatisch nach jedem Match.")}</div><div class="sync-msg" id="s-sync-msg"></div></div><button class="btn" id="s-sync">${t("Jetzt synchronisieren")}</button></div>
+      <div class="setting"><div><div>${t("Match-History synchronisieren")}</div><div class="desc">${t("Lädt deine letzten 50 Matches. Das passiert auch automatisch nach jedem Match.")}</div><div class="sync-msg" id="s-sync-msg"></div></div><button class="btn" id="s-sync">${t("Jetzt synchronisieren")}</button></div>
       <div class="setting"><div><div>${t("Ältere Matches nachladen")}</div><div class="desc">${t("Lädt je Klick 20 weitere. Riot liefert nur eine begrenzte Historie.")}</div><div class="sync-msg" id="s-older-msg"></div></div><button class="btn" id="s-older">${t("20 ältere laden")}</button></div>
       <div class="setting"><div><div>${t("Replay-Ordner")}</div><div class="desc">${t("Für die Utility-Analyse. Leer lassen für den Standardordner von Valorant (…\\VALORANT\\Saved\\Demos).")}</div></div>
         <input type="text" data-k="replay_folder" value="${esc(c.replay_folder || "")}" placeholder="${t("Standardordner")}" style="width:260px"></div>

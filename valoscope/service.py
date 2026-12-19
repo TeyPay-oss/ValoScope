@@ -36,6 +36,8 @@ def now_ms() -> int:
     return int(time.time() * 1000)
 
 
+RECENT_MATCHES = 50   # so viele Matches lädt der normale Sync (nach jedem Match und per Knopf)
+
 class Service:
     def __init__(self, client, content: Content, db: DB, config: dict, log=print, demo=False):
         self.client = client
@@ -558,21 +560,28 @@ class Service:
         new = found = 0
         try:
             me = self.client.puuid
-            start = self.sync_info["history_offset"] if older else 0
-            hist = (self.client.match_history(me, start, start + 20) or {}).get("History", [])
-            found = len(hist)
-            for h in hist:
-                if not self.db.has_match(h["MatchID"]):
-                    md = self.client.match_details(h["MatchID"])
-                    if md and md.get("matchInfo"):
-                        self.db.save_match(parse_match(md), md)
-                        new += 1
+            # Normal: die letzten RECENT_MATCHES; "ältere": je 20 weitere ab dem bisherigen Stand.
+            # Riot liefert pro Anfrage höchstens 20 Einträge, deshalb in Seiten zu 20.
+            start = max(self.sync_info["history_offset"], RECENT_MATCHES) if older else 0
+            end = start + 20 if older else RECENT_MATCHES
+            for a in range(start, end, 20):
+                b = min(a + 20, end)
+                hist = (self.client.match_history(me, a, b) or {}).get("History", [])
+                found += len(hist)
+                for h in hist:
+                    if not self.db.has_match(h["MatchID"]):
+                        md = self.client.match_details(h["MatchID"])
+                        if md and md.get("matchInfo"):
+                            self.db.save_match(parse_match(md), md)
+                            new += 1
+                upd = (self.client.competitive_updates(me, a, b) or {}).get("Matches", [])
+                self.db.save_rr(me, upd)
+                if len(hist) < b - a:      # Ende der Historie erreicht
+                    break
             if older:
-                self.sync_info["history_offset"] = start + 20
-            elif not self.sync_info["history_offset"]:
-                self.sync_info["history_offset"] = 20
-            upd = (self.client.competitive_updates(me, start, start + 20) or {}).get("Matches", [])
-            self.db.save_rr(me, upd)
+                self.sync_info["history_offset"] = end
+            elif self.sync_info["history_offset"] < RECENT_MATCHES:
+                self.sync_info["history_offset"] = RECENT_MATCHES
         except RiotNotRunning:
             self.sync_info["error"] = "offline"
         except Exception:

@@ -309,7 +309,7 @@ window.I18N = {
   "Wie viele vergangene Matches pro Spieler live ausgewertet werden (1 bis 3 empfohlen)": ["How many past matches per player are analyzed live (1 to 3 recommended)", "Nombre de matchs passés analysés par joueur en direct (1 à 3 recommandés)", "Сколько прошлых матчей каждого игрока анализировать вживую (рекомендуется 1–3)"],
   "Daten": ["Data", "Données", "Данные"],
   "Match-History synchronisieren": ["Sync match history", "Synchroniser l'historique", "Синхронизировать историю"],
-  "Lädt deine letzten 20 Matches. Das passiert auch automatisch nach jedem Match.": ["Loads your last 20 matches. This also happens automatically after every match.", "Charge tes 20 derniers matchs. Cela se fait aussi automatiquement après chaque match.", "Загружает последние 20 матчей. Это также происходит автоматически после каждого матча."],
+  "Lädt deine letzten 50 Matches. Das passiert auch automatisch nach jedem Match.": ["Loads your last 50 matches. This also happens automatically after every match.", "Charge tes 50 derniers matchs. Cela se fait aussi automatiquement après chaque match.", "Загружает последние 50 матчей. Это также происходит автоматически после каждого матча."],
   "Jetzt synchronisieren": ["Sync now", "Synchroniser maintenant", "Синхронизировать"],
   "Ältere Matches nachladen": ["Load older matches", "Charger des matchs plus anciens", "Загрузить старые матчи"],
   "Lädt je Klick 20 weitere. Riot liefert nur eine begrenzte Historie.": ["Loads 20 more per click. Riot only provides a limited history.", "Charge 20 de plus par clic. Riot ne fournit qu'un historique limité.", "Загружает ещё 20 за клик. Riot отдаёт ограниченную историю."],
