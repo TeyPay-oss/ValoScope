@@ -21,11 +21,16 @@ Layout: **Live** · **Stats** (Overview, Matches, Teammates) · **Analysis** (Co
 - "Seen 2×": players you've met before (as teammate or enemy)
 - Click a player: their last 5 matches with ADR and KAST, plus rank history across all acts
 
-**Enemy scouting** (optional, enable in settings)
+**Win chance** (during the match)
+- Estimated win probability for your team vs. the enemy, built from average rank, momentum (wins in each player's last 5 matches, extra weight for losing streaks), act win rate, form from scouting (K/D vs. their lobbies) and party size
+- Every factor is listed with its effect in percentage points, so you can see why. Deliberately conservative (20–80 %), because a single match has a lot of chance.
+
+**Enemy and team scouting** (optional, enable in settings)
 - During a match, loads each enemy's recent matches (3–10, configurable) and compares them with all other players in those matches – roughly at their rank
 - Shows only clear patterns as small tags under the name: weaknesses (green, e.g. "often dies first", "loses close fights", "rarely plays this agent"), strengths (red, e.g. entry, high headshot rate, Operator) and playstyle (early fighter, late/lurker) – each with numbers and a tip
 - Team summary above the enemy table; in the player window their kills and deaths on the current map
-- Starts once the match is running (enemies aren't known during agent select) and takes about a minute. Players in streamer mode are not analysed.
+- Your own team can be scouted too (separate switch), already during agent select: strengths you can rely on (green) and weak spots to cover (orange), with a team summary
+- Enemy scouting starts once the match is running (enemies aren't known during agent select) and takes about a minute. Players in streamer mode are not analysed.
 
 **Teammates** (like tracker.gg)
 - Who you queue with most: games together, win rate together vs. your average, your and their K/D, ACS, ADR and HS%, favourite agent and best map together
@@ -138,11 +143,16 @@ Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler) · **Analyse
 - „2× gesehen“: Spieler, die dir schon begegnet sind (Mitspieler oder Gegner)
 - Klick auf einen Spieler: die letzten 5 Matches mit ADR und KAST sowie der Rang-Verlauf über alle Acts
 
-**Gegner-Scouting** (optional, in den Einstellungen einschalten)
+**Siegchance** (im laufenden Match)
+- Geschätzte Siegwahrscheinlichkeit für dein Team gegen den Gegner aus Ø-Rang, Momentum (Siege in den letzten 5 Matches jedes Spielers, Niederlagenserien zählen extra), Siegquote im Act, Form aus dem Scouting (K/D im Vergleich zur eigenen Lobby) und Partygröße
+- Jeder Faktor steht mit seinem Einfluss in Prozentpunkten daneben. Bewusst zurückhaltend (20–80 %), weil ein einzelnes Match viel Zufall hat.
+
+**Gegner- und Team-Scouting** (optional, in den Einstellungen einschalten)
 - Lädt im laufenden Match die letzten Matches jedes Gegners (3–10, einstellbar) und vergleicht ihn mit allen anderen Spielern aus diesen Matches, also ungefähr auf seinem Rang
 - Zeigt nur deutliche Auffälligkeiten als kleine Markierungen unter dem Namen: Schwächen (grün, z. B. „stirbt oft als Erster“, „verliert Nahkämpfe“, „selten auf diesem Agenten“), Stärken (rot, z. B. Entry, hohe Kopftreffer-Quote, Operator) und Spielweise (früh aktiv, spät/Lurker) – jeweils mit Zahlen und einem Tipp
 - Team-Fazit über der Gegner-Tabelle und im Spieler-Fenster seine Kills und Tode auf der aktuellen Map
-- Startet erst im laufenden Spiel (in der Agentenauswahl sind die Gegner noch nicht bekannt) und braucht etwa eine Minute. Spieler im Streamer-Modus werden nicht analysiert.
+- Auch das eigene Team lässt sich scouten (eigener Schalter), schon in der Agentenauswahl: Stärken, auf die ihr setzen könnt (grün), und Schwachstellen, die ihr abdecken solltet (orange), mit Team-Fazit
+- Das Gegner-Scouting startet erst im laufenden Spiel (in der Agentenauswahl sind die Gegner noch nicht bekannt) und braucht etwa eine Minute. Spieler im Streamer-Modus werden nicht analysiert.
 
 **Mitspieler** (wie bei tracker.gg)
 - Mit wem du am häufigsten in der Party spielst: Spiele zusammen, Winrate zusammen im Vergleich zu deinem Schnitt, deine und ihre K/D, ACS, ADR und HS%, Lieblingsagent und beste gemeinsame Map
@@ -248,6 +258,7 @@ Riot Client (lokal)          Riot-Server (pd / glz / shared)        valorant-api
 | `valoscope/deaths.py` | Todes-Analyse (Kopftreffer, One-Taps, Waffen, Distanz, Positionen) |
 | `valoscope/replay.py` | Replay-Datei: Kopf (Match-ID, Zeit, Map), Chunks, Ereignisse, Oodle-Entpacken |
 | `valoscope/ue_replay.py` | Unreal-Netzwerkstrom: Frames, Pakete, Bunches, Objekt-IDs, Actor-Spawns mit Position |
+| `valoscope/prediction.py` | Siegchance: Faktoren, Gewichte, logistische Kurve |
 | `valoscope/scout.py` | Gegner-Scouting: Profil aus den letzten Matches, Vergleich mit der Lobby, Hinweise |
 | `valoscope/utility.py` | Utility erkennen, Werfer zuordnen, Smokes und Support bewerten, Hinweise |
 | `valoscope/db.py` | SQLite-Schema |

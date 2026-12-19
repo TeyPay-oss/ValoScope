@@ -125,7 +125,7 @@ def make_server(service, web_dir: str, config: dict, save_config, port: int = 0,
                 save_config(config)
                 if lang_changed:
                     service.on_language_change()
-                if body.get("scout_enemies") is True:
+                if body.get("scout_enemies") is True or body.get("scout_team") is True:
                     service.scout_now()
                 if "replay_folder" in body and hasattr(service, "_replays"):
                     del service._replays  # Ordner neu einlesen

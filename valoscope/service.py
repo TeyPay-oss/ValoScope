@@ -280,22 +280,35 @@ class Service:
                     self._set_player(key, p["puuid"], form=self._form(p["puuid"]))
                 self._set_player(key, p["puuid"], loading=False)
 
-            # Gegner-Scouting (Einstellung, nur im laufenden Spiel – vorher kennt man die Gegner nicht)
-            if key[0] == "INGAME" and self.config.get("scout_enemies", False):
-                self._scout_lobby(key, players)
+            self._update_prediction(key)
+            # Scouting (Einstellungen): eigenes Team schon in der Agentenauswahl, Gegner erst im Spiel
+            sides = self._scout_sides(key)
+            if sides:
+                self._scout_lobby(key, players, sides)
         except RiotNotRunning:
             pass
         except Exception:
             self.log("Fehler beim Laden der Spielerdaten:\n" + traceback.format_exc())
 
     # ---------------------------------------------------------------- Scouting
-    def _scout_lobby(self, key, players: list[dict]) -> None:
+    def _scout_sides(self, key) -> list[str]:
+        sides = []
+        if self.config.get("scout_team", False):
+            sides.append("ally")
+        if key[0] == "INGAME" and self.config.get("scout_enemies", False):
+            sides.append("enemy")
+        return sides
+
+    def _scout_lobby(self, key, players: list[dict], sides: list[str]) -> None:
         from .scout import team_summary
-        enemies = [p for p in players if p["side"] == "enemy" and not p["hidden"]]
-        for p in enemies:
+        todo = [p for p in players if p["side"] in sides and not p["hidden"]]
+        with self._lock:   # schon fertige Profile (z. B. Mitspieler aus der Agentenauswahl) nicht neu laden
+            done = {p["puuid"] for p in self.live.get("players", []) if (p.get("scout") or {}).get("n") is not None}
+        todo = [p for p in todo if p["puuid"] not in done]
+        for p in todo:
             self._set_player(key, p["puuid"], scout={"loading": True})
-        profiles = []
-        for p in enemies:
+        # Gegner zuerst, wenn beide Seiten geladen werden
+        for p in sorted(todo, key=lambda p: p["side"] != "enemy"):
             if self._live_key != key:
                 return
             try:
@@ -305,24 +318,41 @@ class Service:
             except Exception:
                 self.log("Scouting fehlgeschlagen:\n" + traceback.format_exc())
                 prof = {"n": 0, "tips": [], "error": True}
-            profiles.append(prof)
             self._set_player(key, p["puuid"], scout=prof)
+            self._update_prediction(key)
         with self._lock:
-            if self._live_key == key:
-                self.live["scout_team"] = team_summary(profiles, self.lang)
-                self.live_version += 1
+            if self._live_key != key:
+                return
+            for side, field in (("enemy", "scout_team"), ("ally", "scout_allies")):
+                profs = [p["scout"] for p in self.live.get("players", [])
+                         if p["side"] == side and (p.get("scout") or {}).get("n")]
+                if profs:
+                    self.live[field] = team_summary(profs, self.lang, side)
+            self.live_version += 1
+
+    def _update_prediction(self, key) -> None:
+        from .prediction import predict
+        with self._lock:
+            if self._live_key != key or self.live.get("state") != "INGAME":
+                return
+            self.live["prediction"] = predict(self.live.get("players", []), self.lang,
+                                              tier_name=lambda t: self.content.tier(t)["name"])
+            self.live_version += 1
 
     def scout_now(self) -> None:
         """Scouting für das laufende Match nachholen (z. B. nach Einschalten in den Einstellungen)."""
         with self._lock:
             key, live = self._live_key, self.live
-        if not key or key[0] != "INGAME" or not live.get("players"):
+        if not key or not live.get("players"):
+            return
+        sides = self._scout_sides(key)
+        if not sides:
             return
         players = [dict(p) for p in live["players"]]
 
         def run():
             try:
-                self._scout_lobby(key, players)
+                self._scout_lobby(key, players, sides)
             except Exception:
                 self.log("Scouting fehlgeschlagen:\n" + traceback.format_exc())
         threading.Thread(target=run, daemon=True, name="scout").start()

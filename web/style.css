@@ -583,3 +583,15 @@ svg.umap .u-wire circle { fill: var(--c); opacity: .7; }
 svg.umap .u-wire.mine line { opacity: 1; stroke-width: .6; } svg.umap .u-wire.mine circle { opacity: 1; }
 svg.umap .u-wire.enemy line { stroke-dasharray: .8 .5; }
 svg.umap .u-wire:hover line:not(.hit) { stroke-width: .9; opacity: 1; }
+.stag.good { color: var(--better); background: rgba(91, 228, 155, .1); border-color: rgba(91, 228, 155, .35); }
+.stag.warn { color: var(--worse); background: rgba(255, 154, 92, .1); border-color: rgba(255, 154, 92, .35); }
+/* Siegchance */
+.pred-card { margin: 4px 0 14px; }
+.pred-bar { display: flex; height: 34px; border-radius: 8px; overflow: hidden; gap: 2px; font-family: var(--display); font-weight: 600; font-size: 14px; }
+.pred-bar > div { display: flex; align-items: center; gap: 6px; padding: 0 12px; white-space: nowrap; transition: width .6s var(--ease); min-width: 0; overflow: hidden; }
+.pred-bar .a { background: rgba(69, 214, 196, .22); color: var(--ally); border-left: 3px solid var(--ally); }
+.pred-bar .e { background: rgba(255, 93, 115, .18); color: var(--enemy); justify-content: flex-end; border-right: 3px solid var(--enemy); }
+.pred-bar b { font-size: 17px; }
+.pf { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 18px; margin-top: 12px; font-size: 13px; }
+.pf-row { display: contents; }
+.pf-row > span:last-child { text-align: right; min-width: 52px; }

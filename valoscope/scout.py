@@ -174,29 +174,45 @@ def profile(matches: list[dict], puuid: str, map_id: str, agent_id: str, content
                 T("K/D {x} in den letzten {n} Matches (Lobby-Schnitt {b}).", x=N(kd, 2), n=used, b=N(b_kd, 2)))
     order = {"strong": 0, "weak": 1, "info": 2}
     tips.sort(key=lambda t: order[t["kind"]])
-    return {"n": used, "rounds": me["rounds"], "kd": round(kd, 2), "hs": round(hs) if hs is not None else None,
+    return {"n": used, "rounds": me["rounds"], "kd": round(kd, 2), "lobby_kd": round(b_kd, 2), "hs": round(hs) if hs is not None else None,
             "fk": round(100 * fk), "fd": round(100 * fd), "tips": tips,
             "map_events": map_events[:400], "map_matches": map_matches,
             "median_t": round(median(times), 1) if times else None}
 
 
-def team_summary(profiles: list[dict], lang: str = "de") -> list[str]:
-    """Kurzfazit über alle gescouteten Gegner."""
+def team_summary(profiles: list[dict], lang: str = "de", side: str = "enemy") -> list[str]:
+    """Kurzfazit über alle gescouteten Spieler einer Seite (Gegner oder eigenes Team)."""
     def T(key, **kw):
         return tr(lang, key, **kw)
     tags = Counter()
     for p in profiles:
         for t in p.get("tips", []):
             tags[t["title"]] += 1
+    first_death, entry = tags[T("Stirbt oft als Erster")], tags[T("Holt oft den ersten Kill")]
+    op, close, late = tags[T("Spielt viel Operator")], tags[T("Verliert Nahkämpfe")], tags[T("Spielt spät")]
     out = []
-    if tags[T("Stirbt oft als Erster")] >= 2:
-        out.append(T("{n} Gegner sterben oft als Erste: früh Winkel halten, sie kommen zu dir.", n=tags[T("Stirbt oft als Erster")]))
-    if tags[T("Holt oft den ersten Kill")] >= 2:
-        out.append(T("{n} starke Entry-Spieler: nicht allein peeken, auf Trades spielen.", n=tags[T("Holt oft den ersten Kill")]))
-    if tags[T("Spielt viel Operator")]:
-        out.append(T("Operator im Gegnerteam: lange Sichtlinien nur mit Utility nehmen."))
-    if tags[T("Verliert Nahkämpfe")] >= 2:
-        out.append(T("Mehrere Gegner verlieren Nahkämpfe: enge Ecken und Pushes lohnen sich."))
-    if tags[T("Spielt spät")] >= 2:
-        out.append(T("Mehrere späte Spieler/Lurker: Flanken absichern."))
+    if side == "enemy":
+        if first_death >= 2:
+            out.append(T("{n} Gegner sterben oft als Erste: früh Winkel halten, sie kommen zu dir.", n=first_death))
+        if entry >= 2:
+            out.append(T("{n} starke Entry-Spieler: nicht allein peeken, auf Trades spielen.", n=entry))
+        if op:
+            out.append(T("Operator im Gegnerteam: lange Sichtlinien nur mit Utility nehmen."))
+        if close >= 2:
+            out.append(T("Mehrere Gegner verlieren Nahkämpfe: enge Ecken und Pushes lohnen sich."))
+        if late >= 2:
+            out.append(T("Mehrere späte Spieler/Lurker: Flanken absichern."))
+    else:
+        if first_death >= 2:
+            out.append(T("{n} Mitspieler sterben oft als Erste: zusammen spielen und Trades bereithalten.", n=first_death))
+        if entry == 1:
+            out.append(T("Ein starker Entry-Spieler im Team: direkt hinterher und traden."))
+        elif entry:
+            out.append(T("{n} starke Entry-Spieler im Team: direkt hinterher und traden.", n=entry))
+        if op:
+            out.append(T("Operator im eigenen Team: lange Winkel ihm überlassen, du sicherst nah."))
+        if close >= 2:
+            out.append(T("Mehrere Mitspieler verlieren Nahkämpfe: enge Ecken lieber mit Utility nehmen."))
+        if late >= 2:
+            out.append(T("Mehrere späte Spieler im Team: einen Lurker einplanen und Infos weitergeben."))
     return out

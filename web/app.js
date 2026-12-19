@@ -318,7 +318,8 @@ async function renderLive() {
         <div class="meta"><span>${t("Modus")} <b>${esc(d.queue)}</b></span>${d.server ? `<span>${t("Server")} <b>${esc(d.server)}</b></span>` : ""}${d.act ? `<span>${t("Act")} <b>${esc(d.act)}</b></span>` : ""}</div></div>
       ${tug}
     </div>
-    ${teamTable(t("Dein Team"), allies, "ally", d.state, lobby)}
+    ${predictionCard(d.prediction)}
+    ${scoutCard(d, allies, "ally")}${teamTable(t("Dein Team"), allies, "ally", d.state, lobby)}
     ${enemies.length ? scoutCard(d, enemies) + teamTable(t("Gegner"), enemies, "enemy", d.state, lobby) : ""}
     <div class="foot" data-a><span>${t("Klicke auf einen Spieler für Details. Spieler im Streamer-Modus bleiben anonym.")}</span>${legend(t("der Lobby-Schnitt"))}</div>`;
   $$("tr[data-puuid]", v).forEach((tr) => tr.addEventListener("click", () => showPlayer(tr.dataset.puuid, d)));
@@ -358,27 +359,43 @@ function teamTable(title, players, side, state, lobby) {
 // ---------------------------------------------------------------- Gegner-Scouting
 function scoutTip(x) { return `<b>${esc(x.title)}</b><br>${esc(x.text)}${x.hint ? `<br><span class='tip-hint'>${esc(x.hint)}</span>` : ""}`; }
 function scoutTags(p) {
-  if (p.side !== "enemy" || !p.scout) return "";
+  if (!p.scout) return "";
   if (p.scout.loading) return `<div class="scout-tags"><span class="skel" style="width:90px;height:16px"></span></div>`;
   const tips = p.scout.tips || [];
   if (!tips.length) return p.scout.n ? `<div class="scout-tags"><span class="stag none" data-tip="${esc(t("Keine deutlichen Auffälligkeiten in den letzten {n} Matches.", { n: p.scout.n }))}">${t("unauffällig")}</span></div>` : "";
-  const shown = tips.slice(0, 3).map((x) => `<span class="stag ${x.kind}" data-tip="${esc(scoutTip(x))}">${esc(x.tag)}</span>`).join("");
+  // Gegner: Schwäche grün (ausnutzen), Stärke rot (aufpassen). Eigenes Team: Stärke grün, Schwachstelle orange.
+  const cls = (k) => p.side === "ally" ? ({ strong: "good", weak: "warn" }[k] || k) : k;
+  const shown = tips.slice(0, 3).map((x) => `<span class="stag ${cls(x.kind)}" data-tip="${esc(scoutTip(x))}">${esc(x.tag)}</span>`).join("");
   const more = tips.length > 3 ? `<span class="stag more" data-tip="${esc(tips.slice(3).map(scoutTip).join("<br><br>"))}">+${tips.length - 3}</span>` : "";
   return `<div class="scout-tags">${shown}${more}</div>`;
 }
-function scoutCard(d, enemies) {
-  const scouted = enemies.filter((p) => p.scout);
+function scoutCard(d, team, side = "enemy") {
+  const scouted = team.filter((p) => p.scout);
   if (!scouted.length) return "";
+  const ally = side === "ally";
   const loading = scouted.some((p) => p.scout.loading);
   const n = Math.max(0, ...scouted.map((p) => p.scout.n || 0));
-  const lines = (d.scout_team || []).map((l) => `<li>${esc(l)}</li>`).join("");
-  const hidden = enemies.filter((p) => p.hidden).length;
+  const lines = ((ally ? d.scout_allies : d.scout_team) || []).map((l) => `<li>${esc(l)}</li>`).join("");
+  const hidden = team.filter((p) => p.hidden).length;
   const body = loading
-    ? `<div class="muted">${t("Lade die letzten Matches der Gegner …")}</div>`
+    ? `<div class="muted">${ally ? t("Lade die letzten Matches deines Teams …") : t("Lade die letzten Matches der Gegner …")}</div>`
     : lines ? `<ul class="scout-sum">${lines}</ul>` : `<div class="muted">${t("Keine teamweiten Auffälligkeiten. Details stehen an den einzelnen Spielern.")}</div>`;
-  return `<div class="card scout-card" data-a>${cardHead(t("Gegner-Scouting"), n ? t("aus den letzten {n} Matches je Spieler", { n }) : "",
-      `<span class="legend"><span><i style="background:var(--better)"></i>${t("Schwäche")}</span><span><i style="background:var(--enemy)"></i>${t("Stärke")}</span><span><i style="background:#8592b0"></i>${t("Spielweise")}</span></span>`)}
-    ${body}${hidden ? `<div class="faint" style="font-size:12px;margin-top:8px">${t("{n} Gegner im Streamer-Modus werden nicht analysiert.", { n: hidden })}</div>` : ""}</div>`;
+  const legend = ally
+    ? `<span class="legend"><span><i style="background:var(--better)"></i>${t("Stärke")}</span><span><i style="background:var(--worse)"></i>${t("Schwachstelle")}</span><span><i style="background:#8592b0"></i>${t("Spielweise")}</span></span>`
+    : `<span class="legend"><span><i style="background:var(--better)"></i>${t("Schwäche")}</span><span><i style="background:var(--enemy)"></i>${t("Stärke")}</span><span><i style="background:#8592b0"></i>${t("Spielweise")}</span></span>`;
+  return `<div class="card scout-card" data-a>${cardHead(ally ? t("Team-Scouting") : t("Gegner-Scouting"), n ? t("aus den letzten {n} Matches je Spieler", { n }) : "", legend)}
+    ${body}${hidden ? `<div class="faint" style="font-size:12px;margin-top:8px">${ally ? t("{n} Mitspieler im Streamer-Modus werden nicht analysiert.", { n: hidden }) : t("{n} Gegner im Streamer-Modus werden nicht analysiert.", { n: hidden })}</div>` : ""}</div>`;
+}
+function predictionCard(pr) {
+  if (!pr) return "";
+  const rows = pr.factors.map((f) => {
+    const cls = f.pp > 0.4 ? "res-w" : f.pp < -0.4 ? "res-l" : "faint";
+    return `<div class="pf-row"><span>${esc(f.label)}</span><span class="num faint">${esc(f.ally)} : ${esc(f.enemy)}</span><span class="num ${cls}">${f.pp > 0 ? "+" : ""}${fmt(f.pp, 1)} %</span></div>`;
+  }).join("");
+  return `<div class="card pred-card" data-a>${cardHead(t("Siegchance"), t("Schätzung aus Rang, Momentum, Act-Siegquote, Form und Party"))}
+    <div class="pred-bar"><div class="a" style="width:${pr.ally}%"><b class="num">${pr.ally}%</b> ${t("Dein Team")}</div><div class="e" style="width:${pr.enemy}%">${t("Gegner")} <b class="num">${pr.enemy}%</b></div></div>
+    <div class="pf">${rows}</div>
+    <div class="faint" style="font-size:12px;margin-top:8px">${pr.confidence === "low" ? t("Wenig Daten (ungewertete oder unbekannte Spieler) – die Schätzung ist unsicher.") + " " : ""}${t("Ein einzelnes Match hat viel Zufall: Auch bei 60 % verliert man 4 von 10 solcher Matches.")}</div></div>`;
 }
 function scoutMap(m, evs) {
   if (!m || m.xm === undefined || m.xm === null || !evs.length) return "";
@@ -1064,6 +1081,8 @@ async function renderSettings() {
         <label class="switch"><input type="checkbox" data-k="live_form" ${c.live_form ? "checked" : ""}><span></span></label></div>
       <div class="setting"><div><div>${t("Gegner-Scouting")}</div><div class="desc">${t("Lädt im laufenden Match die letzten Matches jedes Gegners und zeigt Stärken und Schwächen. Braucht etwa eine Minute und viele Anfragen an Riot. Spieler im Streamer-Modus werden nicht analysiert.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="scout_enemies" ${c.scout_enemies ? "checked" : ""}><span></span></label></div>
+      <div class="setting"><div><div>${t("Eigenes Team scouten")}</div><div class="desc">${t("Analysiert auch deine Mitspieler, schon in der Agentenauswahl: Stärken, auf die ihr setzen könnt, und Schwachstellen, die ihr abdecken solltet.")}</div></div>
+        <label class="switch"><input type="checkbox" data-k="scout_team" ${c.scout_team ? "checked" : ""}><span></span></label></div>
       <div class="setting"><div><div>${t("Matches pro Gegner")}</div><div class="desc">${t("Mehr Matches = verlässlichere Hinweise, aber längere Ladezeit (3 bis 10)")}</div></div>
         <input type="number" min="3" max="10" data-k="scout_matches" value="${c.scout_matches ?? 6}" style="width:70px"></div>
       <div class="setting"><div><div>${t("Match-Details pro Spieler")}</div><div class="desc">${t("Wie viele vergangene Matches pro Spieler live ausgewertet werden (1 bis 3 empfohlen)")}</div></div>

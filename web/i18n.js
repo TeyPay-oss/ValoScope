@@ -425,6 +425,17 @@ window.I18N = {
   "Klick: ein- oder ausblenden, Shift-Klick: nur diese Art zeigen": ["Click: show or hide, Shift-click: show only this type", "Clic : afficher ou masquer, Maj+clic : n'afficher que ce type", "Клик: показать или скрыть, Shift+клик: показать только этот тип"],
   "in der Kaufphase gesetzt": ["placed during the buy phase", "posé pendant la phase d'achat", "поставлено в фазе покупки"],
   "Position = Ort des Einsatzes, nicht wo die Fähigkeit wirkt": ["Position = where it was used, not where it took effect", "Position = lieu d'utilisation, pas lieu de l'effet", "Позиция = место применения, а не место действия"],
+  // Team-Scouting & Siegchance
+  "Analysiert auch deine Mitspieler, schon in der Agentenauswahl: Stärken, auf die ihr setzen könnt, und Schwachstellen, die ihr abdecken solltet.": ["Also analyses your teammates, already during agent select: strengths you can rely on and weak spots to cover.", "Analyse aussi tes coéquipiers, dès la sélection d'agent : forces sur lesquelles compter et points faibles à couvrir.", "Анализирует и тиммейтов, уже на выборе агента: сильные стороны, на которые можно опереться, и слабые места, которые нужно прикрыть."],
+  "Eigenes Team scouten": ["Scout your own team", "Analyser ton équipe", "Разведка своей команды"],
+  "Ein einzelnes Match hat viel Zufall: Auch bei 60 % verliert man 4 von 10 solcher Matches.": ["A single match has a lot of chance: even at 60% you lose 4 out of 10 such matches.", "Un seul match comporte beaucoup de hasard : même à 60 %, on perd 4 matchs de ce type sur 10.", "В одном матче много случайности: даже при 60% проигрываешь 4 из 10 таких матчей."],
+  "Lade die letzten Matches deines Teams …": ["Loading your team's recent matches …", "Chargement des derniers matchs de ton équipe …", "Загрузка последних матчей твоей команды …"],
+  "Schwachstelle": ["Weak spot", "Point faible", "Слабое место"],
+  "Schätzung aus Rang, Momentum, Act-Siegquote, Form und Party": ["Estimate from rank, momentum, act win rate, form and party", "Estimation d'après rang, dynamique, taux de victoire de l'acte, forme et groupe", "Оценка по рангу, импульсу, винрейту в акте, форме и пати"],
+  "Siegchance": ["Win chance", "Chances de victoire", "Шанс на победу"],
+  "Team-Scouting": ["Team scouting", "Analyse de l'équipe", "Разведка команды"],
+  "Wenig Daten (ungewertete oder unbekannte Spieler) – die Schätzung ist unsicher.": ["Little data (unranked or unknown players) – the estimate is uncertain.", "Peu de données (joueurs non classés ou inconnus) – l'estimation est incertaine.", "Мало данных (игроки без ранга или неизвестные) – оценка неточная."],
+  "{n} Mitspieler im Streamer-Modus werden nicht analysiert.": ["{n} teammates in streamer mode are not analysed.", "{n} coéquipiers en mode streamer ne sont pas analysés.", "Тиммейты в режиме стримера ({n}) не анализируются."],
 };
 var I18N = window.I18N;
 if (typeof module !== "undefined") module.exports = window.I18N;
