@@ -1,11 +1,9 @@
-## ValoScope 0.3.0
+## ValoScope 0.3.1
 
-- **Win chance** in the live match: estimate from rank, momentum, act win rate, form and party, with each factor's effect
-- **Team scouting**: scout your own team already during agent select (strengths and weak spots)
-- **Utility**: detection checked for 20+ agents, buy-phase setups included, real ability names, map filters, tripwires as lines
+- **Parties**: enemy (and other) parties that the Riot Client doesn't show are now inferred from each player's last match – if several players played it together in one party within the last 3 hours, they're marked as a party (dot with a ring, tooltip "inferred"). Players in streamer mode are not included.
+- The win chance uses the detected parties.
 
 ### Deutsch
 
-- **Siegchance** im Live-Match: Schätzung aus Rang, Momentum, Act-Siegquote, Form und Party, mit dem Einfluss jedes Faktors
-- **Team-Scouting**: das eigene Team schon in der Agentenauswahl scouten (Stärken und Schwachstellen)
-- **Utility**: Erkennung für über 20 Agenten geprüft, Setups aus der Kaufphase, echte Fähigkeitsnamen, Kartenfilter, Trapwires als Linie
+- **Partys**: Gegner-Partys (und andere), die der Riot Client nicht zeigt, werden jetzt aus dem letzten Match jedes Spielers abgeleitet – haben mehrere Spieler es in den letzten 3 Stunden gemeinsam in einer Party gespielt, werden sie als Party markiert (Punkt mit Ring, Tooltip „abgeleitet“). Spieler im Streamer-Modus werden nicht einbezogen.
+- Die Siegchance nutzt die erkannten Partys.
