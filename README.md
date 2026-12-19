@@ -1,8 +1,131 @@
 # ValoScope
 
-Ein eigenes Valorant-Tool als Desktop-App.
+**[English](#english)** · **[Deutsch](#deutsch)**
 
-## Was es kann
+A Valorant stats tool as a desktop app: live match info, your own stats, death and utility analysis from replays, and optional enemy scouting.
+
+---
+
+## English
+
+### Features
+
+Layout: **Live** · **Stats** (Overview, Matches, Teammates) · **Analysis** (Coach, Deaths, Utility) · gear icon for settings. Mode and match filters apply to Stats and Analysis.
+
+**Live match** (agent select and in game)
+- Rank, RR, leaderboard position, peak rank with act, win rate in the current act
+- Form: RR changes of the last 10 competitive matches as a mini chart, AFK penalties
+- Each player's last match with K/D/A, ACS, HS% and result
+- Parties colour-coded (your party and enemy parties)
+- Level, skin of the chosen weapon, average rank per team
+- "Seen 2×": players you've met before (as teammate or enemy)
+- Click a player: their last 5 matches with ADR and KAST, plus rank history across all acts
+
+**Enemy scouting** (optional, enable in settings)
+- During a match, loads each enemy's recent matches (3–10, configurable) and compares them with all other players in those matches – roughly at their rank
+- Shows only clear patterns as small tags under the name: weaknesses (green, e.g. "often dies first", "loses close fights", "rarely plays this agent"), strengths (red, e.g. entry, high headshot rate, Operator) and playstyle (early fighter, late/lurker) – each with numbers and a tip
+- Team summary above the enemy table; in the player window their kills and deaths on the current map
+- Starts once the match is running (enemies aren't known during agent select) and takes about a minute. Players in streamer mode are not analysed.
+
+**Teammates** (like tracker.gg)
+- Who you queue with most: games together, win rate together vs. your average, your and their K/D, ACS, ADR and HS%, favourite agent and best map together
+- Solo-queue win rate for comparison
+- "Met often": players who keep showing up in your matches, as teammate or enemy, with win rate (only players without streamer mode)
+
+**Deaths** (how and where you die)
+- Headshot deaths and one-tap deaths, compared with your own kills
+- Hit pattern: where enemies hit you (head, body, legs) and where you hit
+- What kills you: weapons and abilities, each with headshot share
+- Duel distance and time in round, your deaths next to your kills
+- How often you get traded and how often you die first
+- K/D on attack and defense, your record against individual agents, nemeses
+- Death map: your deaths and kills on each map's minimap
+- Filter to a single match with a round timeline: when you killed and died, by whom, with which weapon, headshot and distance. Also reachable via "How did I die?" in the scoreboard.
+
+**Utility** (from replay files, e.g. smokes)
+- Reads the replays (`.vrf`) you download in Valorant under Career → Match. Default folder: `%LOCALAPPDATA%\VALORANT\Saved\Demos`, changeable in settings. Each file is analysed once in the background (a few seconds) and cached.
+- Linked to the match via the match ID in the replay header – also for replays you download days later
+- Detects every ability with time, position and duration, including buy-phase setups: smokes, walls, flashes and concussions, recon, mollies, traps, heals, ultimates. The mapping of game objects has been checked on real replays for 20+ agents; the real ability names from the game data are shown. Where the replay only knows where an ability was thrown from (e.g. flashes, drones), the tooltip says so. The caster is identified through their ability object, which also works for mirror picks (e.g. Miks on both teams).
+- Smokes are rated using the player positions from every kill in Riot's match data: between the teams, too close to your own team (gives the enemy space) or deep in enemy space; blocked sightlines, kills and deaths through the smoke, duels won nearby, timing relative to the round's first kill, post-plant
+- Flash, concuss, recon, traps and damage: did your team get a kill nearby shortly after?
+- The page adapts to the agent: smoke analysis only for agents with smokes, otherwise the impact of their flashes, recon, traps and damage
+- Filters per ability type on the map (Shift-click: show only that type). Tripwires are drawn as a line between their anchors.
+- Tactical map per match with round filter: all smokes at real size, yours coloured by rating, kills with shot lines, optionally the enemy's utility. Plus a round timeline with each smoke's duration.
+- Tips like in the coach, per agent. With a single match selected, stats and tips apply to that match only.
+- Test without the app: `python -m valoscope.utility <file.vrf>` shows what was detected in a replay
+
+**Coach** (tips per agent)
+- Pick one of your agents and see what your data says: strengths, weaknesses and patterns as concrete tips
+- Compared with other players on the same agent in your own lobbies – roughly at your rank. If there are too few, with yourself on other agents.
+- Role-specific: opening duels for duelists, early deaths for controllers and sentinels, assists for initiators
+- Also: ability usage, ultimates, trades, time of death, distance, Operator deaths, attack vs. defense, best and worst map, form
+
+**Your stats** (stored permanently in SQLite)
+- K/D, ACS, ADR, headshot %, KAST, first kills and deaths, multi-kills
+- RR history chart with rank tiers
+- Breakdown by map and agent, streak of the last 20 matches
+- Win rate together with party members
+- Match list with full scoreboard and round history per match
+- Filter by mode (Competitive, Unrated …) and number of matches
+
+### Languages
+
+English, German, French and Russian, switchable via the gear icon (Settings → Language). The interface, coach tips and causes of death are translated. Rank names, game modes and agent, map, weapon and ability names come from valorant-api.com in the chosen language. Numbers and dates use the matching format.
+
+### Download
+
+Get `ValoScope.exe` from **Releases** on the GitHub page. Put it in its own folder (e.g. `Documents\ValoScope`, not `Program Files`) and run it. No Python needed.
+
+On first start Windows may show "Windows protected your PC" because the file isn't signed: "More info" → "Run anyway".
+
+**Updates:** ValoScope checks GitHub for a new version on start. If there is one, a notice appears at the top right. Clicking it shows the changes; "Update now" downloads the new exe, verifies its SHA-256 checksum and swaps it in. Your data in `%APPDATA%\ValoScope` is kept. Can be turned off in settings.
+
+### Running from source (Windows)
+
+1. Install Python 3.10 or newer and tick "Add to PATH".
+2. Double-click `INSTALL.bat`.
+3. `START.bat` starts the app. Valorant can already be running or be started later.
+4. `START_DEMO.bat` starts the app with sample data, no Valorant needed.
+
+`BUILD_EXE.bat` builds a single `dist\ValoScope.exe` with the ValoScope icon. More options: `python main.py --browser` opens the app in your browser, `python main.py --port 8800` sets a fixed port.
+
+### Data
+
+Everything lives in `%APPDATA%\ValoScope\`: `valoscope.sqlite` (your matches, RR history, encounters, replay analyses), `config.json` (settings), `valoscope.log` (log for troubleshooting) and `cache\` (game data and images from valorant-api.com). Nothing is uploaded anywhere. The app syncs automatically about 45 seconds after each match. Riot only provides limited history – the longer ValoScope runs, the more complete your database gets.
+
+### Fair play and privacy
+
+- ValoScope **does not read game memory** and changes nothing in the game. It uses the same local API as VALORANT-rank-yoinker. This API is **not officially supported** by Riot; use at your own risk, and Riot can change the endpoints at any time.
+- Each user only sees their own account: ValoScope uses the Riot Client logged in on that PC.
+- **Streamer mode is respected.** For players in incognito mode no name, peak or history is loaded, and they are not scouted. Only the current rank is shown, as in the game.
+- The server only listens on `127.0.0.1` and can't be reached from the network.
+
+### Troubleshooting
+
+- **"No lockfile found"**: the Riot Client isn't running.
+- **Live table stays empty**: check `valoscope.log`. Riot sometimes changes fields after Valorant patches.
+- **Rate limit (429)**: set "Match details per player" to 0 or 1 in settings, or turn off enemy scouting.
+
+### Releasing a new version (maintainers)
+
+1. Raise `__version__` in `valoscope/version.py` (e.g. to `0.3.0`) and commit.
+2. Create a release on GitHub with the tag `v0.3.0` (no dot after the v), target `main`.
+
+GitHub Actions (`.github/workflows/release.yml`) checks that tag and version match, checks the translations, builds the exe on Windows, creates `ValoScope.exe.sha256` and attaches both to the release. The installed apps then offer the update. If the database schema changes, add an entry to `MIGRATIONS` in `valoscope/db.py`.
+
+### License
+
+ValoScope is free software under the **GNU GPL v3** (see `LICENSE`), partly because the replay decompressor `pyooz` is GPL-licensed.
+
+ValoScope isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+
+---
+
+## Deutsch
+
+Ein Valorant-Statistik-Tool als Desktop-App: Live-Infos zum Match, eigene Statistiken, Todes- und Utility-Analyse aus Replays und optionales Gegner-Scouting.
+
+### Was es kann
 
 Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler) · **Analyse** (Coach, Tode, Utility) · Zahnrad für Einstellungen. Modus- und Match-Filter gelten global für Statistik und Analyse.
 
@@ -41,7 +164,8 @@ Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler) · **Analyse
 - Verknüpfung mit dem Match über die Match-ID im Replay-Kopf, also auch für Replays, die du erst Tage später lädst
 - Erkennt jede Fähigkeit mit Zeitpunkt, Position und Standzeit, auch Setups aus der Kaufphase. Die Zuordnung der Spielobjekte ist für über 20 Agenten an echten Replays geprüft; angezeigt werden die echten Fähigkeitsnamen aus den Spieldaten. Wo das Replay nur den Wurfort kennt (z. B. Flashes, Drohnen), steht das im Tooltip: Smokes, Wände, Flashes und Concussions, Aufklärung, Mollys, Fallen, Heilung, Ultimates. Der Werfer wird über sein Fähigkeiten-Objekt bestimmt, das funktioniert auch bei Spiegel-Picks (z. B. Miks in beiden Teams).
 - Smokes werden mit den Spielerpositionen aus jedem Kill der Riot-Matchdaten bewertet: zwischen den Teams, zu nah am eigenen Team (gibt dem Gegner Raum) oder tief beim Gegner; geblockte Sichtlinien, Kills und Tode durch den Smoke, gewonnene Duelle in seiner Nähe, Timing gegenüber dem ersten Kill der Runde, Post-Plant
-- Flash, Concuss und Aufklärung: Hat dein Team kurz danach in der Nähe einen Kill gemacht?
+- Flash, Concuss, Aufklärung, Fallen und Schaden: Hat dein Team kurz danach in der Nähe einen Kill gemacht?
+- Die Seite passt sich an den Agenten an: Smoke-Auswertung nur bei Agenten mit Smokes, sonst die Wirkung von Flashes, Aufklärung, Fallen und Schaden
 - Filter pro Fähigkeitsart auf der Karte (Shift-Klick: nur diese Art). Stolperdrähte erscheinen als Linie zwischen ihren Ankern.
 - Taktikkarte pro Match mit Rundenfilter: alle Smokes in echter Größe, deine farbig nach Bewertung, Kills mit Schusslinien, optional die Utility der Gegner. Dazu ein Runden-Zeitstrahl mit Standzeit jeder Smoke.
 - Hinweise wie im Coach, pro Agent. Ist ein einzelnes Match gewählt, gelten Kennzahlen und Hinweise nur für dieses Match.
@@ -61,7 +185,7 @@ Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler) · **Analyse
 - Match-Liste mit komplettem Scoreboard und Runden-Verlauf je Match
 - Filter nach Modus (Competitive, Unrated …) und Anzahl der Matches
 
-## Sprachen
+### Sprachen
 
 Deutsch, Englisch, Französisch und Russisch, umschaltbar über das Zahnrad (Einstellungen → Sprache). Übersetzt werden die Oberfläche, die Coach-Hinweise und die Todesursachen. Rangnamen, Spielmodi sowie Agenten-, Map- und Waffennamen kommen von valorant-api.com in der gewählten Sprache. Auf Deutsch bleiben die Rangnamen englisch, wie in der Community üblich. Zahlen und Datum erscheinen im passenden Format.
 
@@ -69,7 +193,7 @@ Deutsch, Englisch, Französisch und Russisch, umschaltbar über das Zahnrad (Ein
 - Backend-Texte: `valoscope/i18n.py`
 - `python tools\check_i18n.py` prüft, ob jeder Text in allen Sprachen vorhanden ist.
 
-## Herunterladen
+### Herunterladen
 
 Die fertige `ValoScope.exe` gibt es unter **Releases** auf der GitHub-Seite. Herunterladen, in einen eigenen Ordner legen (z. B. `Dokumente\ValoScope`, nicht `Programme`) und starten. Python ist dafür nicht nötig.
 
@@ -77,7 +201,7 @@ Windows zeigt beim ersten Start eventuell „Der Computer wurde durch Windows ge
 
 **Updates:** ValoScope fragt beim Start bei GitHub nach einer neuen Version. Gibt es eine, erscheint oben rechts ein Hinweis. Ein Klick zeigt die Änderungen, „Jetzt aktualisieren“ lädt die neue exe, prüft ihre SHA-256-Prüfsumme und tauscht sie aus. Deine Daten in `%APPDATA%\ValoScope` bleiben erhalten. Abschaltbar in den Einstellungen.
 
-## Aus dem Quellcode starten (Windows)
+### Aus dem Quellcode starten (Windows)
 
 1. Python 3.10 oder neuer installieren und dabei „Add to PATH“ anhaken.
 2. `INSTALL.bat` doppelklicken.
@@ -90,7 +214,7 @@ Weitere Startoptionen:
 - `python main.py --browser` öffnet die App im Browser statt in einem eigenen Fenster.
 - `python main.py --port 8800` legt einen festen Port fest.
 
-## Daten
+### Daten
 
 Alles liegt unter `%APPDATA%\ValoScope\`:
 - `valoscope.sqlite`: deine Matches, RR-Verlauf und Begegnungen. Die Match-Details werden komplett gespeichert, spätere Auswertungen brauchen also keine neuen Anfragen.
@@ -100,7 +224,7 @@ Alles liegt unter `%APPDATA%\ValoScope\`:
 
 Nach jedem Match synchronisiert die App automatisch, etwa 45 Sekunden nach Spielende. Riot liefert nur eine begrenzte Historie. Je länger ValoScope läuft, desto vollständiger wird deine Datenbank.
 
-## Wie es funktioniert
+### Wie es funktioniert
 
 ```
 Riot Client (lokal)          Riot-Server (pd / glz / shared)        valorant-api.com
@@ -130,31 +254,31 @@ Riot Client (lokal)          Riot-Server (pd / glz / shared)        valorant-api
 | `valoscope/mock.py` | Demo-Modus mit simulierten Daten |
 | `web/app.js` | Oberfläche (ohne externe Bibliotheken) |
 
-## Neue Version veröffentlichen
+### Neue Version veröffentlichen
 
-1. Einmalig: Repo auf GitHub anlegen und in `valoscope/version.py` bei `GITHUB_REPO` eintragen, z. B. `"deinname/ValoScope"`.
-2. `__version__` in `valoscope/version.py` erhöhen, z. B. auf `0.2.0`, und committen.
-3. Tag pushen: `git tag v0.2.0` und `git push origin v0.2.0`.
+1. `__version__` in `valoscope/version.py` erhöhen, z. B. auf `0.3.0`, und committen.
+2. Auf GitHub ein Release mit dem Tag `v0.3.0` anlegen (kein Punkt nach dem v), Ziel `main`.
 
 GitHub Actions (`.github/workflows/release.yml`) prüft, ob Tag und Version zusammenpassen, prüft die Übersetzungen, baut die exe unter Windows, erzeugt `ValoScope.exe.sha256` und veröffentlicht das Release mit automatischen Änderungsnotizen. Die Notizen lassen sich danach auf GitHub bearbeiten; die App zeigt sie im Update-Fenster an.
 
 Versionsnummern: `0.1.1` für Fehlerbehebungen, `0.2.0` für neue Funktionen, `1.0.0` sobald alles stabil läuft. Ändert sich das Datenbank-Schema, kommt in `valoscope/db.py` ein Eintrag in `MIGRATIONS` dazu, damit vorhandene Datenbanken beim Update mitwachsen.
 
-## Lizenz
+### Lizenz
 
 ValoScope ist freie Software unter der **GNU GPL v3** (siehe `LICENSE`), unter anderem weil der Replay-Entpacker `pyooz` GPL-lizenziert ist. Wer die exe weitergibt, muss auch den Quellcode zugänglich machen – mit dem öffentlichen Repo ist das erfüllt.
 
 ValoScope isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
 
-## Fair Play und Datenschutz
+### Fair Play und Datenschutz
 
 - ValoScope liest **keinen Spielspeicher** und verändert nichts am Spiel. Es nutzt dieselbe lokale API wie vRY. Diese API wird von Riot aber **nicht offiziell unterstützt**. Die Nutzung erfolgt auf eigenes Risiko, und Riot kann die Endpunkte jederzeit ändern.
-- **Streamer-Modus wird respektiert.** Bei Spielern im Incognito-Modus werden kein Name, kein Peak und keine Historie geladen. Angezeigt wird nur der aktuelle Rang, wie im Spiel.
+- Jeder sieht nur sein eigenes Konto: ValoScope nutzt den Riot Client, der auf diesem PC angemeldet ist. Es wird nichts hochgeladen.
+- **Streamer-Modus wird respektiert.** Bei Spielern im Incognito-Modus werden kein Name, kein Peak und keine Historie geladen, und sie werden nicht gescoutet. Angezeigt wird nur der aktuelle Rang, wie im Spiel.
 - In alten Scoreboards erscheinen Namen nur für dich, deine Party und Spieler, die ValoScope live ohne Streamer-Modus gesehen hat. Alle anderen werden mit ihrem Agenten angezeigt.
 - Der Server lauscht nur auf `127.0.0.1` und ist nicht aus dem Netzwerk erreichbar.
 
-## Wenn etwas nicht klappt
+### Wenn etwas nicht klappt
 
 - **„Kein Lockfile gefunden“**: Der Riot Client läuft nicht.
 - **Live-Tabelle bleibt leer**: In `valoscope.log` nachsehen. Nach Valorant-Patches ändert Riot manchmal Felder.
-- **Rate-Limit (429)**: In den Einstellungen „Match-Details pro Spieler“ auf 0 oder 1 setzen.
+- **Rate-Limit (429)**: In den Einstellungen „Match-Details pro Spieler“ auf 0 oder 1 setzen oder das Gegner-Scouting ausschalten.
