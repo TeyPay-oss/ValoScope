@@ -336,7 +336,7 @@ async function renderLive() {
   if (S.liveKey !== d.match_id) { S.liveKey = d.match_id; S.liveSeen = new Set(); }
   const tiers = {};
   d.players.forEach((p) => { if (p.rank) tiers[p.rank.tier] = p.rank; });
-  const tierObj = (x) => tiers[Math.round(x)] || { tier: Math.round(x), name: tierName(x), color: "#888" };
+  const tierObj = (x) => tiers[Math.round(x)] || (d.tiers || {})[Math.round(x)] || { tier: Math.round(x), name: tierName(x), color: "#888" };
   const allies = d.players.filter((p) => p.side === "ally"), enemies = d.players.filter((p) => p.side === "enemy");
   const lobby = { acs: avg(d.players.map((p) => p.form?.matches?.[0]?.acs)) };
   const aT = teamAvgTier(allies), eT = teamAvgTier(enemies);

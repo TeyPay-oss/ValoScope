@@ -211,6 +211,8 @@ class Service:
             "server": (match.get("GamePodID") or "").split("-")[-2] if match.get("GamePodID") else "",
             "act": self.content.act_label(self.content.current_act),
             "players": players,
+            # alle Rang-Stufen, damit auch ein Ø-Rang, den kein Spieler hat, sein Icon bekommt
+            "tiers": {t: self.content.tier(t) for t in range(3, 28)},
         }
 
     def _refresh_pregame_agents(self, match: dict) -> None:
