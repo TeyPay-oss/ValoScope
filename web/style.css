@@ -577,3 +577,9 @@ svg.scout-map .sm-d.attack { stroke: var(--signal); } svg.scout-map .sm-d.defens
 .ufilter i.x-ico::after { transform: rotate(-45deg); }
 .ufilter:hover { background: var(--slate-3); }
 .ufilter.off { opacity: .4; text-decoration: line-through; }
+svg.umap .u-wire line { stroke: var(--c); stroke-width: .45; stroke-linecap: round; opacity: .6; }
+svg.umap .u-wire line.hit { stroke: transparent; stroke-width: 2.5; opacity: 1; }
+svg.umap .u-wire circle { fill: var(--c); opacity: .7; }
+svg.umap .u-wire.mine line { opacity: 1; stroke-width: .6; } svg.umap .u-wire.mine circle { opacity: 1; }
+svg.umap .u-wire.enemy line { stroke-dasharray: .8 .5; }
+svg.umap .u-wire:hover line:not(.hit) { stroke-width: .9; opacity: 1; }

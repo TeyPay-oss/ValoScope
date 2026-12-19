@@ -27,9 +27,9 @@ def attacking_team_safe(n: int) -> str:
 
 def _slim(it: dict) -> dict:
     """Nur die Felder, die das Frontend für Karte und Liste braucht."""
-    keep = ("round", "rt", "dur", "code", "cat", "name", "x", "y", "owner", "mine", "ally", "side", "post_plant",
+    keep = ("round", "rt", "dur", "code", "cat", "name", "x", "y", "x1", "y1", "x2", "y2", "owner", "mine", "ally", "side", "post_plant",
             "radius", "verdict", "won", "lost", "thru_death", "thru_kill", "blocked", "pos", "conv")
-    return {k: it[k] for k in keep if k in it}
+    return {k: it[k] for k in keep if k in it and it[k] is not None}
 
 
 def now_ms() -> int:

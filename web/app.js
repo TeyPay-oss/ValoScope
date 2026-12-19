@@ -792,6 +792,13 @@ function utilMap(m, items, kills, d) {
       const col = it.mine && it.verdict ? VERDICT[it.verdict][1] : it.ally ? "#b9c4e0" : "var(--enemy)";
       return `<circle class="u-smoke ${it.mine ? "mine" : ""}" style="--i:${Math.min(i, 50)};--c:${col}" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${((it.radius || 420) * scale).toFixed(2)}" data-tip="${esc(utilTip(it, d))}"/>`;
     }
+    if (it.x2 !== undefined && it.x1 !== undefined) {   // Stolperdraht: Linie zwischen beiden Ankern
+      const [ax, ay] = pos(it.x1, it.y1), [bx, by] = pos(it.x2, it.y2);
+      return `<g class="u-wire ${it.mine ? "mine" : ""} ${it.ally ? "" : "enemy"}" style="--i:${Math.min(i, 50)};--c:${ucolor(it.cat)}" data-tip="${esc(utilTip(it, d))}">
+        <line x1="${ax.toFixed(2)}" y1="${ay.toFixed(2)}" x2="${bx.toFixed(2)}" y2="${by.toFixed(2)}" class="hit"/>
+        <line x1="${ax.toFixed(2)}" y1="${ay.toFixed(2)}" x2="${bx.toFixed(2)}" y2="${by.toFixed(2)}"/>
+        <circle cx="${ax.toFixed(2)}" cy="${ay.toFixed(2)}" r=".55"/><circle cx="${bx.toFixed(2)}" cy="${by.toFixed(2)}" r=".55"/></g>`;
+    }
     const r = it.mine ? 1.05 : 0.8;
     return `<rect class="u-dot ${it.mine ? "mine" : ""} ${it.ally ? "" : "enemy"}" style="--i:${Math.min(i, 50)}" x="${(x - r).toFixed(2)}" y="${(y - r).toFixed(2)}" width="${2 * r}" height="${2 * r}" rx="${it.cat === "recon" ? r : 0.25}" fill="${ucolor(it.cat)}" transform="rotate(45 ${x.toFixed(2)} ${y.toFixed(2)})" data-tip="${esc(utilTip(it, d))}"/>`;
   }).join("");

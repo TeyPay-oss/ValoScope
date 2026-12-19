@@ -20,7 +20,7 @@ from statistics import median
 from .deaths import attacking_team
 from .i18n import nf, tr
 
-VERSION = 5  # bei Änderungen an der Extraktion hochzählen -> Cache wird neu aufgebaut
+VERSION = 6  # bei Änderungen an der Extraktion hochzählen -> Cache wird neu aufgebaut
 
 # Codename im Spiel -> Anzeigename (Rückfall, wenn valorant-api.com keinen assetPath liefert)
 CODENAMES = {
@@ -42,7 +42,8 @@ PREFIXES = ("GameObject_", "Gameobject_", "Zone_", "Patch_", "Pawn_", "Projectil
 SKIP = ("SmokeManager", "Wall_Segment", "Reclaim_Orb", "TrajectoryWarning", "ForObservers", "SonarPing",
         "_PDS", "LoSReveal", "Teleporter_Tether", "RedirectPullArea", "SphereExpansion", "Zamboni",
         "ConcussPulse", "TidalWave_Chunk", "Killjoy_X_Shockwave", "Projectile_Secondary", "SecondarySpawner",
-        "OrbSpawner", "Trap_Dart", "Satchel_Arming")
+        "OrbSpawner", "Trap_Dart", "Satchel_Arming",
+        "Gumshoe_Q_CageTrap")   # abgelegtes Cage-Gerät; gezählt wird die ausgelöste Cage (Zone_…_Cage)
 # Projektile zählen nur, wenn es kein eigenes Wirkungsobjekt gibt (z. B. Flashes)
 PROJECTILE_OK = ("Flash", "Flare", "Divebomb", "PowerWave", "X_Rocket", "RedirectPull_", "FullBendPop",
                  "Projectile_Primary")
@@ -71,14 +72,18 @@ _CODE_RE = re.compile(r"/Game/Characters/([^/]+)/")
 
 
 def classify(name: str) -> str | None:
-    if not name.startswith(PREFIXES) or any(s in name for s in SKIP):
+    """Kategorie eines Fähigkeiten-Objekts. Schreibweisen variieren (TripWire/Tripwire) -> ohne Groß/klein."""
+    if not name.startswith(PREFIXES):
         return None
-    if name.startswith("Projectile_") and not any(s in name for s in PROJECTILE_OK):
+    low = name.lower()
+    if any(s.lower() in low for s in SKIP):
         return None
-    if "PowerWave" in name:      # Gekko Dizzy heißt intern "DiscTurret" – ist aber ein Blend
+    if name.startswith("Projectile_") and not any(s.lower() in low for s in PROJECTILE_OK):
+        return None
+    if "powerwave" in low:       # Gekko Dizzy heißt intern "DiscTurret" – ist aber ein Blend
         return "flash"
     for cat, keys in RULES:
-        if any(k in name for k in keys):
+        if any(k.lower() in low for k in keys):
             return cat
     return "other"
 
@@ -147,6 +152,16 @@ def extract(path: str) -> dict:
                     "name": pretty(a["archetype"], code), "obj": a["archetype"],
                     "x": round(a["loc"][0], 1), "y": round(a["loc"][1], 1), "z": round(a["loc"][2], 1)})
     raw.sort(key=lambda u: u["t"])
+
+    # Stolperdrähte bestehen aus zwei Ankern (…_SecondWire): als Linie zusammenführen
+    seconds = [u for u in raw if "secondwire" in u["obj"].lower()]
+    raw = [u for u in raw if "secondwire" not in u["obj"].lower()]
+    for sw in seconds:
+        mate = next((u for u in raw if u["code"] == sw["code"] and "wire" in u["obj"].lower()
+                     and abs(u["t"] - sw["t"]) < 0.1 and "x2" not in u), None)
+        if mate:
+            mate["x1"], mate["y1"], mate["x2"], mate["y2"] = mate["x"], mate["y"], sw["x"], sw["y"]
+            mate["x"], mate["y"] = round((mate["x"] + sw["x"]) / 2, 1), round((mate["y"] + sw["y"]) / 2, 1)
 
     # Mehrere Objekte einer Nutzung (Phoenix-Flash links/rechts, Wandsegmente) zusammenfassen
     util = []
@@ -336,6 +351,7 @@ def evaluate(rep: dict, md: dict, me: str, agent_code_of: dict) -> dict:
         side = "attack" if attacking_team(r) == team else "defense"
         it = {"t": u["t"], "end": u["end"], "round": r, "rt": round(rt, 1), "dur": round(u["end"] - u["t"], 1),
               "code": u["code"], "cat": u["cat"], "name": u["name"], "x": u["x"], "y": u["y"],
+              "x1": u.get("x1"), "y1": u.get("y1"), "x2": u.get("x2"), "y2": u.get("y2"),
               "owner": owner, "mine": owner == me, "ally": team == my_team, "side": side,
               "post_plant": r in plant_rt and rt > plant_rt[r]}
         if u["cat"] == "smoke":
