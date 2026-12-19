@@ -52,7 +52,7 @@ class Updater:
         self.state = {
             "current": __version__, "repo": GITHUB_REPO, "configured": bool(GITHUB_REPO) or demo,
             "latest": None, "available": False, "notes": "", "url": "", "published": "",
-            "checked": 0, "error": None, "phase": "idle", "progress": 0,
+            "checked": 0, "checking": False, "error": None, "phase": "idle", "progress": 0,
             "can_install": bool(frozen_exe()) and sys.platform == "win32" and not demo,
         }
         self._release = None
@@ -60,9 +60,15 @@ class Updater:
     # ------------------------------------------------------------------ Prüfen
     def check(self, force: bool = False) -> dict:
         with self.lock:
-            if not force and time.time() - self.state["checked"] < CHECK_EVERY:
+            if self.state["checking"] or (not force and time.time() - self.state["checked"] < CHECK_EVERY):
                 return dict(self.state)
-            self.state["checked"] = time.time()
+            self.state.update(checked=time.time(), checking=True)
+        try:
+            return self._check()
+        finally:
+            self._set(checking=False)
+
+    def _check(self) -> dict:
         if self.demo:
             self._set(latest="0.2.0", available=True, published="2026-12-18", error=None,
                       url="https://github.com/", notes="Demo-Release\n\n- Utility-Analyse aus Replays\n"
@@ -95,7 +101,7 @@ class Updater:
             self.log(f"Update verfügbar: {__version__} -> {latest}")
         return dict(self.state)
 
-    def check_async(self, delay: float = 4) -> None:
+    def check_async(self, delay: float = 2) -> None:
         threading.Timer(delay, lambda: self.check(force=True)).start()
 
     # ------------------------------------------------------------------ Installieren

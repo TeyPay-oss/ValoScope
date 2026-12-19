@@ -1176,7 +1176,13 @@ document.fonts?.ready.then(() => { moveInk(); movePill(); });
   await pollStatus();
   go("live");
   setInterval(pollStatus, 2000);
-  // Backend prüft kurz nach dem Start auf GitHub; danach stündlich den Stand abholen
-  setTimeout(() => checkUpdate(), 7000);
+  // Backend prüft kurz nach dem Start auf GitHub: so lange nachfragen, bis das Ergebnis da ist
+  (async () => {
+    for (let i = 0; i < 40; i++) {
+      await sleep(i ? 3000 : 2500);
+      const u = await checkUpdate();
+      if (u && u.checked && !u.checking) break;
+    }
+  })();
   setInterval(() => checkUpdate(), 3600 * 1000);
 })();
