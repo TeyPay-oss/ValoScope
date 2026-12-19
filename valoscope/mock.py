@@ -2,6 +2,7 @@
 Damit lässt sich die App ohne laufendes Spiel testen (python main.py --demo)."""
 from __future__ import annotations
 
+import os
 import random
 import time
 
@@ -102,7 +103,8 @@ class MockClient:
         return {"Seasons": seasons}
 
     def game_state(self):
-        return "INGAME", {}
+        # zum Testen der Menü-Ansicht: VALOSCOPE_DEMO_STATE=MENUS
+        return os.environ.get("VALOSCOPE_DEMO_STATE", "INGAME"), {}
 
     def party_ids(self):
         return {ME: "partyA", FRIEND: "partyA", self.live_players[7]: "partyB",

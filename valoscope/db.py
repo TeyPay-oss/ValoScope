@@ -33,6 +33,10 @@ CREATE TABLE IF NOT EXISTS public_players (
 CREATE TABLE IF NOT EXISTS replay_util (
     match_id TEXT PRIMARY KEY, version INTEGER, path TEXT, mtime REAL, data BLOB
 );
+-- Siegchance, wie sie im Live-Match angezeigt wurde (für die Auswertung, ob sie stimmt)
+CREATE TABLE IF NOT EXISTS predictions (
+    match_id TEXT PRIMARY KEY, puuid TEXT, created_ms INTEGER, queue TEXT, ally INTEGER, factors TEXT
+);
 CREATE TABLE IF NOT EXISTS encounters (
     puuid TEXT, match_id TEXT, seen_ms INTEGER, relation TEXT, agent TEXT,
     PRIMARY KEY (puuid, match_id)
@@ -123,6 +127,11 @@ class DB:
         with self.lock, self.conn:
             self.conn.execute("INSERT OR IGNORE INTO encounters VALUES (?,?,?,?,?)",
                               (puuid, match_id, now_ms, relation, agent))
+
+    def save_prediction(self, match_id, puuid, now_ms, queue, ally, factors) -> None:
+        with self.lock, self.conn:
+            self.conn.execute("INSERT OR REPLACE INTO predictions VALUES (?,?,?,?,?,?)",
+                              (match_id, puuid, now_ms, queue, ally, json.dumps(factors)))
 
     def replay_util(self, match_id: str):
         row = self.one("SELECT version, mtime, data FROM replay_util WHERE match_id=?", (match_id,))

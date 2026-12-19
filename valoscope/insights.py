@@ -1,0 +1,140 @@
+"""Auswertungen über mehrere Matches: Trefferquote der Siegchance, Rückblick nach dem Match,
+gemeinsame Matches mit einem Spieler. Alle Texte laufen über i18n.tr()."""
+from __future__ import annotations
+
+import json
+
+from .analysis import derived
+from .i18n import tr
+
+BUCKETS = [(0, 45, "unter 45 %"), (45, 55, "45 bis 55 %"), (55, 101, "über 55 %")]
+
+
+# ---------------------------------------------------------------- Siegchance prüfen
+def prediction_report(rows: list[dict], lang: str = "de") -> dict:
+    """rows: ally (vorhergesagte Siegchance in %), won (0/1), draw, factors (JSON), start_ms, map …"""
+    rows = [r for r in rows if not r.get("draw")]
+    n = len(rows)
+    out = {"n": n, "buckets": [], "factors": [], "recent": []}
+    if not n:
+        return out
+    brier = sum((r["ally"] / 100 - r["won"]) ** 2 for r in rows) / n
+    decided = [r for r in rows if r["ally"] != 50]
+    hits = sum(1 for r in decided if (r["ally"] > 50) == bool(r["won"]))
+    wins = sum(r["won"] for r in rows)
+    out.update(brier=round(brier, 3), hit_rate=round(100 * hits / len(decided)) if decided else None,
+               decided=len(decided), avg_pred=round(sum(r["ally"] for r in rows) / n),
+               win_rate=round(100 * wins / n),
+               # Brier-Score einer Münze (immer 50 %) ist 0,25: darunter ist die Schätzung besser als Raten
+               better_than_coin=brier < 0.25)
+    for lo, hi, label in BUCKETS:
+        b = [r for r in rows if lo <= r["ally"] < hi]
+        if b:
+            out["buckets"].append({"label": tr(lang, label), "n": len(b),
+                                   "pred": round(sum(r["ally"] for r in b) / len(b)),
+                                   "wr": round(100 * sum(r["won"] for r in b) / len(b))})
+    # Je Faktor: Wenn er deutlich für eine Seite sprach (mind. 2 Prozentpunkte), wie oft gewann diese Seite?
+    names = {"rank": "Ø Rang", "momentum": "Momentum", "act": "Siegquote im Act", "perf": "Form (K/D zur Lobby)"}
+    for key, label in names.items():
+        right = total = 0
+        for r in rows:
+            f = next((f for f in r["factors"] if f["key"] == key), None)
+            if f and abs(f["pp"]) >= 2:
+                total += 1
+                right += (f["pp"] > 0) == bool(r["won"])
+        if total:
+            out["factors"].append({"key": key, "label": tr(lang, label), "n": total,
+                                   "right": round(100 * right / total)})
+    out["recent"] = [{"match_id": r["match_id"], "ally": r["ally"], "won": bool(r["won"]),
+                      "start_ms": r["start_ms"], "map": r.get("map", ""), "score": r.get("score", "")}
+                     for r in sorted(rows, key=lambda r: -r["start_ms"])[:12]]
+    return out
+
+
+def parse_factors(raw: str | None) -> list[dict]:
+    try:
+        return json.loads(raw or "[]")
+    except ValueError:
+        return []
+
+
+# ---------------------------------------------------------------- Rückblick nach dem Match
+def _avg(rows: list[dict]) -> dict | None:
+    if not rows:
+        return None
+    keys = ["kills", "deaths", "assists", "score", "rounds", "damage", "hs", "bs", "ls", "fk", "fd", "kast"]
+    tot = {k: sum((r.get(k) or 0) for r in rows) for k in keys}
+    d = derived(tot)
+    d.update(fk=round(tot["fk"] / len(rows), 1), fd=round(tot["fd"] / len(rows), 1))
+    return d
+
+
+def recap(row: dict, history: list[dict], lobby: list[dict], lang: str = "de") -> dict:
+    """row: meine Zeile im Match (match_players + matches), history: frühere eigene Zeilen
+    (gleicher Modus, neueste zuerst), lobby: alle Spielerzeilen dieses Matches."""
+    T = lambda k, **kw: tr(lang, k, **kw)  # noqa: E731
+    me = dict(derived(row), kills=row["kills"], deaths=row["deaths"], assists=row["assists"],
+              fk=row["fk"], fd=row["fd"], multi3=row["multi3"], aces=row["aces"], rounds=row["rounds"])
+    base = _avg(history[:20])
+    ranked = sorted(lobby, key=lambda p: -(p["score"] / max(p["rounds"], 1)))
+    place = next((i + 1 for i, p in enumerate(ranked) if p["puuid"] == row["puuid"]), None)
+    team = [p for p in ranked if p["team"] == row["team"]]
+    team_place = next((i + 1 for i, p in enumerate(team) if p["puuid"] == row["puuid"]), None)
+
+    highlights = []
+    if place == 1:
+        highlights.append(T("Match-MVP: höchster ACS der Lobby"))
+    elif team_place == 1:
+        highlights.append(T("Team-MVP: höchster ACS in deinem Team"))
+    if row["aces"]:
+        highlights.append(T("{n}× Ace", n=row["aces"]))
+    if row["multi3"] >= 2:
+        highlights.append(T("{n} Runden mit 3+ Kills", n=row["multi3"]))
+    if row["fk"] >= 4 and row["fk"] > row["fd"]:
+        highlights.append(T("{fk} First Kills bei {fd} First Deaths", fk=row["fk"], fd=row["fd"]))
+    if base:
+        if me["kd"] >= base["kd"] * 1.3 and me["kd"] >= 1.2:
+            highlights.append(T("K/D {kd} deutlich über deinem Schnitt ({avg})", kd=f"{me['kd']:.2f}", avg=f"{base['kd']:.2f}"))
+        if me["hs_pct"] is not None and base["hs_pct"] is not None and me["hs_pct"] >= base["hs_pct"] + 6:
+            highlights.append(T("Headshot-Quote {v} % statt sonst {avg} %", v=round(me["hs_pct"]), avg=round(base["hs_pct"])))
+        if me["kast_pct"] is not None and base["kast_pct"] is not None and me["kast_pct"] >= max(80, base["kast_pct"] + 8):
+            highlights.append(T("KAST {v} %: du warst in fast jeder Runde nützlich", v=me["kast_pct"]))
+
+    # Ein Tipp: die deutlichste Schwäche dieses Matches gegenüber deinem eigenen Schnitt
+    tips = []
+    if row["fd"] >= row["fk"] + 3:
+        tips.append((row["fd"] - row["fk"], T("Du bist {fd}× als Erster gestorben, aber hattest nur {fk} First Kills. Peeke früh in der Runde seltener allein, oder nur mit Utility oder einem Mitspieler zum Traden.", fd=row["fd"], fk=row["fk"])))
+    if base:
+        if me["kast_pct"] is not None and base["kast_pct"] and me["kast_pct"] <= base["kast_pct"] - 12:
+            tips.append(((base["kast_pct"] - me["kast_pct"]) / 4, T("Deine KAST lag bei {v} % (sonst {avg} %). In vielen Runden hast du weder getroffen noch überlebt: Bleib näher am Team, damit Tode getradet werden.", v=me["kast_pct"], avg=base["kast_pct"])))
+        if me["hs_pct"] is not None and base["hs_pct"] and me["hs_pct"] <= base["hs_pct"] - 7:
+            tips.append(((base["hs_pct"] - me["hs_pct"]) / 2, T("Nur {v} % Headshots (sonst {avg} %). Achte auf die Fadenkreuzhöhe und spray weniger auf Distanz.", v=round(me["hs_pct"]), avg=round(base["hs_pct"]))))
+        if me["adr"] <= base["adr"] * 0.7:
+            tips.append(((base["adr"] - me["adr"]) / 15, T("Dein Schaden pro Runde lag bei {v} (sonst {avg}). Such dir Positionen, aus denen du früher ins Gefecht kommst.", v=round(me["adr"]), avg=round(base["adr"]))))
+    tips.sort(key=lambda x: -x[0])
+    tip = tips[0][1] if tips else (T("Starkes Match. Nimm die Spielweise mit ins nächste.") if highlights
+                                   else T("Solides Match ohne große Ausreißer gegenüber deinem Schnitt."))
+
+    compare = []
+    if base:
+        for key, label, digits, higher in [("kd", "K/D", 2, True), ("acs", "ACS", 0, True), ("adr", "ADR", 0, True),
+                                           ("hs_pct", "HS %", 0, True), ("kast_pct", "KAST", 0, True)]:
+            if me.get(key) is not None and base.get(key) is not None:
+                compare.append({"key": key, "label": label, "value": round(me[key], digits),
+                                "avg": round(base[key], digits), "higher_better": higher})
+    return {"me": me, "place": place, "team_place": team_place, "lobby_size": len(lobby),
+            "highlights": highlights[:4], "tip": tip, "compare": compare, "history_n": min(len(history), 20)}
+
+
+# ---------------------------------------------------------------- gemeinsame Matches
+def shared_history(rows: list[dict]) -> dict | None:
+    """rows: je gemeinsames Match same_team (0/1), won (mein Ergebnis), start_ms, their_k/d."""
+    if not rows:
+        return None
+    w = [r for r in rows if r["same_team"]]
+    v = [r for r in rows if not r["same_team"]]
+    last = max(rows, key=lambda r: r["start_ms"])
+    return {"with_w": sum(r["won"] for r in w), "with_l": sum(1 - r["won"] for r in w),
+            "vs_w": sum(r["won"] for r in v), "vs_l": sum(1 - r["won"] for r in v),
+            "last_ms": last["start_ms"], "last_same": bool(last["same_team"]), "last_won": bool(last["won"]),
+            "last_kd": f"{last['their_k']}/{last['their_d']}"}

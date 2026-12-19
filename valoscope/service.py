@@ -268,7 +268,11 @@ class Service:
                     "SELECT COUNT(*) AS n, SUM(relation='ally') AS ally, SUM(relation='enemy') AS enemy,"
                     " MAX(seen_ms) AS last FROM encounters WHERE puuid=? AND match_id<>?",
                     (p["puuid"], match_id))
-                if enc and enc["n"]:
+                shared = self._shared_history(p["puuid"], match_id)
+                if enc and enc["n"] or shared:
+                    enc = dict(enc or {}, n=(enc or {}).get("n") or 0)
+                    if shared:
+                        enc["shared"] = shared
                     self._set_player(key, p["puuid"], encounters=enc)
                 self.db.add_encounter(p["puuid"], match_id, now_ms(), p["side"], p["agent_id"])
 
@@ -398,9 +402,15 @@ class Service:
         with self._lock:
             if self._live_key != key or self.live.get("state") != "INGAME":
                 return
-            self.live["prediction"] = predict(self.live.get("players", []), self.lang,
-                                              tier_name=lambda t: self.content.tier(t)["name"])
+            pr = predict(self.live.get("players", []), self.lang,
+                         tier_name=lambda t: self.content.tier(t)["name"])
+            self.live["prediction"] = pr
             self.live_version += 1
+            match_id, queue = self.live.get("match_id"), self.live.get("queue_id", "")
+        if pr and match_id:
+            # mitschreiben, um später zu prüfen, ob die Siegchance stimmt (letzter Stand zählt)
+            self.db.save_prediction(match_id, self.client.puuid, now_ms(), queue, pr["ally"],
+                                    [{"key": f["key"], "pp": f["pp"]} for f in pr["factors"]])
 
     def scout_now(self) -> None:
         """Scouting für das laufende Match nachholen (z. B. nach Einschalten in den Einstellungen)."""
@@ -642,8 +652,9 @@ class Service:
         rr_series = [{"match_id": u["match_id"], "start_ms": u["start_ms"],
                       "value": u["tier_after"] * 100 + u["rr_after"],
                       "tier": self.content.tier(u["tier_after"]), "rr": u["rr_after"],
-                      "earned": u["rr_earned"], "map": self.content.map(u["map_id"])["name"]}
-                     for u in sorted(rr.values(), key=lambda u: u["start_ms"])][-60:]
+                      "earned": u["rr_earned"], "map": self.content.map(u["map_id"])["name"],
+                      "season": u["season"]}
+                     for u in sorted(rr.values(), key=lambda u: u["start_ms"])][-150:]
 
         recent = []
         replays = self.replay_index()
@@ -660,6 +671,7 @@ class Service:
             "by_map": group(lambda r: r["map_id"], lambda k: {"name": self.content.map(k)["name"]}),
             "by_agent": group(lambda r: r["agent"], lambda k: {"agent": self.content.agent(k)}),
             "rr_series": rr_series,
+            "current_act": self.content.current_act,
             "recent": recent,
             "mates": mates_list,
             "current_rank": self._rank_info(me, full=True),
@@ -1120,6 +1132,108 @@ class Service:
         return {"match": dict(m, map=self.content.map(m["map_id"]),
                               queue_name=self.qn(m["queue"]), my_team=my_team),
                 "players": players, "rounds": rounds}
+
+    # ================================================================ Auswertungen
+    def _shared_history(self, puuid: str, exclude_match: str = "") -> dict | None:
+        """Gespeicherte Matches, in denen ich und dieser Spieler dabei waren (mit Ergebnis)."""
+        from .insights import shared_history
+        rows = self.db.q(
+            "SELECT (o.team = mp.team) AS same_team, mp.won, m.start_ms, o.kills AS their_k, o.deaths AS their_d"
+            " FROM match_players mp JOIN match_players o ON o.match_id = mp.match_id AND o.puuid = ?"
+            " JOIN matches m ON m.match_id = mp.match_id"
+            " WHERE mp.puuid = ? AND mp.match_id <> ? AND m.completed = 1 AND m.score_red <> m.score_blue",
+            (puuid, self.client.puuid, exclude_match))
+        return shared_history(rows)
+
+    def predictions(self) -> dict:
+        from .insights import parse_factors, prediction_report
+        me = self.client.puuid
+        if self.demo:
+            self._demo_predictions()
+        rows = self.db.q(
+            "SELECT p.match_id, p.ally, p.factors, mp.won, mp.team, m.start_ms, m.map_id,"
+            " m.score_red, m.score_blue FROM predictions p"
+            " JOIN match_players mp ON mp.match_id = p.match_id AND mp.puuid = p.puuid"
+            " JOIN matches m ON m.match_id = p.match_id WHERE p.puuid = ? AND m.completed = 1", (me,))
+        for r in rows:
+            mine, other = (r["score_red"], r["score_blue"]) if r["team"] == "Red" else (r["score_blue"], r["score_red"])
+            r.update(draw=mine == other, score=f"{mine}:{other}", factors=parse_factors(r["factors"]),
+                     map=self.content.map(r["map_id"])["name"])
+        pending = self.db.one("SELECT COUNT(*) AS n FROM predictions p WHERE p.puuid = ? AND NOT EXISTS"
+                              " (SELECT 1 FROM match_players mp WHERE mp.match_id = p.match_id AND mp.puuid = p.puuid)",
+                              (me,))
+        out = prediction_report(rows, self.lang)
+        out["pending"] = pending["n"] if pending else 0
+        return out
+
+    def _demo_predictions(self) -> None:
+        """Demo: zu den Fake-Matches passende Vorhersagen erzeugen, damit die Ansicht etwas zeigt."""
+        if self.db.one("SELECT 1 AS x FROM predictions p JOIN matches m USING(match_id) LIMIT 1"):
+            return
+        import random
+        rnd = random.Random(7)
+        for r in self.db.q("SELECT match_id, won FROM match_players WHERE puuid = ?", (self.client.puuid,)):
+            ally = max(25, min(75, round(50 + (9 if r["won"] else -9) + rnd.gauss(0, 10))))
+            f = [{"key": "rank", "pp": round(rnd.gauss((ally - 50) / 2, 3), 1)},
+                 {"key": "momentum", "pp": round(rnd.gauss((ally - 50) / 3, 3), 1)}]
+            self.db.save_prediction(r["match_id"], self.client.puuid, now_ms(), "competitive", ally, f)
+
+    def recap(self, match_id: str = "") -> dict:
+        from .insights import recap
+        me = self.client.puuid
+        cols = "mp.*, m.map_id, m.queue, m.start_ms, m.score_red, m.score_blue, m.length_ms"
+        if match_id:
+            row = self.db.one(f"SELECT {cols} FROM match_players mp JOIN matches m USING(match_id)"
+                              " WHERE mp.puuid = ? AND mp.match_id = ?", (me, match_id))
+        else:
+            row = self.db.one(f"SELECT {cols} FROM match_players mp JOIN matches m USING(match_id)"
+                              " WHERE mp.puuid = ? AND m.completed = 1 ORDER BY m.start_ms DESC LIMIT 1", (me,))
+        if not row:
+            return {"empty": True}
+        history = self.db.q(f"SELECT {cols} FROM match_players mp JOIN matches m USING(match_id)"
+                            " WHERE mp.puuid = ? AND m.queue = ? AND m.start_ms < ? AND m.completed = 1"
+                            " ORDER BY m.start_ms DESC LIMIT 20", (me, row["queue"], row["start_ms"]))
+        lobby = self.db.q("SELECT puuid, team, score, rounds FROM match_players WHERE match_id = ?",
+                          (row["match_id"],))
+        out = recap(row, history, lobby, self.lang)
+        rr = self.db.one("SELECT * FROM rr_updates WHERE match_id = ? AND puuid = ?", (row["match_id"], me))
+        pred = self.db.one("SELECT ally FROM predictions WHERE match_id = ? AND puuid = ?", (row["match_id"], me))
+        summary = self._match_summary(row, rr=rr["rr_earned"] if rr else None)
+        out.update(match=summary, map_info=self.content.map(row["map_id"]),
+                   rank_after=self.content.tier(rr["tier_after"]) if rr and rr["tier_after"] else None,
+                   rr_after=rr["rr_after"] if rr else None, prediction=pred["ally"] if pred else None)
+        return out
+
+    def diagnose(self) -> str:
+        """Bericht für die Fehlersuche, ohne Namen, IDs und Benutzerpfade."""
+        import platform
+        import re
+        import sys
+        from .version import __version__
+        def clean(text: str) -> str:
+            text = re.sub(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "<id>", text)
+            text = re.sub(r"(?i)([A-Z]:\\Users\\)[^\\/\s]+", r"\1<user>", text)
+            text = re.sub(r"(/home/|/Users/)[^/\s]+", r"\1<user>", text)
+            text = re.sub(r"[^\s#\"'<>]{2,16}#[^\s#\"'<>]{2,5}\b", "<name>", text)
+            return text
+        counts = {t: (self.db.one(f"SELECT COUNT(*) AS n FROM {t}") or {}).get("n")
+                  for t in ("matches", "rr_updates", "predictions", "replay_util")}
+        cfg = {k: v for k, v in self.config.items() if k != "replay_folder"}
+        cfg["replay_folder"] = "gesetzt" if self.config.get("replay_folder") else "Standard"
+        lines = [f"ValoScope {__version__}", f"System: {platform.platform()}, Python {platform.python_version()},"
+                 f" {'exe' if getattr(sys, 'frozen', False) else 'Quellcode'}",
+                 f"Status: {self.state} ({self.status_msg}), Demo: {self.demo}",
+                 f"Sync: {json.dumps({k: v for k, v in self.sync_info.items()})}",
+                 f"Datenbank: {json.dumps(counts)}", f"Einstellungen: {json.dumps(cfg, ensure_ascii=False)}", ""]
+        log_lines = []
+        path = getattr(self, "log_path", "")
+        try:
+            with open(path, encoding="utf8", errors="replace") as f:
+                log_lines = f.readlines()[-150:]
+        except OSError:
+            log_lines = ["(kein Log gefunden)\n"]
+        lines.append("Letzte Log-Zeilen:")
+        return clean("\n".join(lines) + "\n" + "".join(log_lines))
 
     # ================================================================ Status
     def _resolve_me_name(self) -> str | None:

@@ -17,7 +17,7 @@ IMG_HOSTS = ("https://media.valorant-api.com/",)
 
 
 def make_server(service, web_dir: str, config: dict, save_config, port: int = 0, log=print, img_dir: str = "",
-                updater=None):
+                updater=None, overlay=None):
     if img_dir:
         os.makedirs(img_dir, exist_ok=True)
     class Handler(BaseHTTPRequestHandler):
@@ -96,6 +96,10 @@ def make_server(service, web_dir: str, config: dict, save_config, port: int = 0,
                     return self._json(service.match_detail(u.path.rsplit("/", 1)[1]))
                 if u.path.startswith("/api/player/"):
                     return self._json(service.player_detail(u.path.rsplit("/", 1)[1]))
+                if u.path == "/api/predictions":
+                    return self._json(service.predictions())
+                if u.path == "/api/recap":
+                    return self._json(service.recap(q.get("match_id", "")))
                 if u.path == "/api/config":
                     return self._json(config)
                 return self._static(u.path)
@@ -116,6 +120,13 @@ def make_server(service, web_dir: str, config: dict, save_config, port: int = 0,
             if u.path == "/api/update/restart":
                 updater.restart()
                 return self._json({"ok": True})
+            if u.path == "/api/overlay":
+                # Eigenes kleines Fenster (pywebview); im Browser-Modus öffnet die Oberfläche ein Popup
+                if overlay is None:
+                    return self._json({"mode": "browser"})
+                return self._json({"mode": "window", "open": overlay()})
+            if u.path == "/api/diagnose":   # POST, damit nur die eigene Oberfläche das Log lesen kann
+                return self._json({"text": service.diagnose()})
             if u.path == "/api/sync":
                 service.sync_history_async(older=bool(body.get("older")))
                 return self._json({"ok": True})

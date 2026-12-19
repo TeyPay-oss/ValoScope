@@ -42,7 +42,7 @@ const EMPTY_ICON = `<svg width="56" height="56" viewBox="0 0 24 24" fill="none" 
 const SECTIONS = {
   live: {},
   profile: { subs: [["overview", "Übersicht"], ["matches", "Matches"], ["mates", "Mitspieler"]] },
-  analysis: { subs: [["coach", "Coach"], ["deaths", "Tode"], ["utility", "Utility"]] },
+  analysis: { subs: [["coach", "Coach"], ["deaths", "Tode"], ["utility", "Utility"], ["predictions", "Siegchance"]] },
   settings: {},
 };
 const S = {
@@ -51,7 +51,7 @@ const S = {
   queue: "competitive", limit: 50, queues: [], statsCache: null,
   liveKey: null, liveSeen: new Set(),
   deathMatch: "", deathMap: null, deathMode: "deaths", deathChart: "dist",
-  coachAgent: "", breakdown: "map",
+  coachAgent: "", breakdown: "map", rrScope: "act",
   utilAgent: "", utilMatch: "", utilMap: null, utilRound: 0, utilEnemy: false, utilTimer: null,
   utilHide: new Set(["move"]), utilKills: true,
 };
@@ -214,7 +214,7 @@ async function go(section, sub) {
 }
 async function render() {
   if (!S.animate) view().classList.remove("anim");
-  const fn = { live: renderLive, overview: renderOverview, matches: renderMatches, mates: renderMates, coach: renderCoach, deaths: renderDeaths, utility: renderUtility, settings: renderSettings }[pageKey()];
+  const fn = { live: renderLive, overview: renderOverview, matches: renderMatches, mates: renderMates, coach: renderCoach, deaths: renderDeaths, utility: renderUtility, predictions: renderPredictions, settings: renderSettings }[pageKey()];
   await fn();
 }
 
@@ -323,9 +323,14 @@ async function renderLive() {
   const d = await api("live");
   const v = view();
   if (d.state !== "PREGAME" && d.state !== "INGAME") {
-    v.innerHTML = d.state === "OFFLINE"
-      ? empty(t("Valorant läuft nicht"), t("Starte Valorant, ValoScope verbindet sich dann automatisch."))
-      : empty(t("Gerade kein Match"), t("Sobald du in die Agentenauswahl kommst, erscheinen hier alle Spieler."));
+    const rc = await api("recap").catch(() => ({ empty: true }));
+    if (S.section !== "live") return;
+    const note = d.state === "OFFLINE"
+      ? [t("Valorant läuft nicht"), t("Starte Valorant, ValoScope verbindet sich dann automatisch.")]
+      : [t("Gerade kein Match"), t("Sobald du in die Agentenauswahl kommst, erscheinen hier alle Spieler.")];
+    v.innerHTML = rc.empty ? empty(note[0], note[1])
+      : `<div class="idle-note" data-a><b>${note[0]}</b> ${note[1]}</div>${recapView(rc)}`;
+    if (!rc.empty) bindRecap(v, rc);
     return finishRender();
   }
   if (S.liveKey !== d.match_id) { S.liveKey = d.match_id; S.liveSeen = new Set(); }
@@ -374,7 +379,7 @@ function teamTable(title, players, side, state, lobby) {
       ? `<div class="num">${cv(last.acs, lobby.acs, `${last.acs} ACS`, { scale: 0.3, label: t("Ø Lobby"), digits: 0 })} <span class="faint">${last.kills}/${last.deaths}/${last.assists}</span></div>
          <div class="sub">${t("{agent} auf {map}", { agent: esc(last.agent.name), map: esc(last.map) })}, <span class="${last.won ? "res-w" : "res-l"}">${won(last.won)}</span></div>`
       : p.hidden ? `<span class="faint">${t("verborgen")}</span>` : p.loading ? `<span class="skel"></span>` : `<span class="faint">–</span>`;
-    const enc = p.encounters ? `<span class="chip seen" title="${t("{a}× im Team, {e}× als Gegner, zuletzt {when}", { a: p.encounters.ally || 0, e: p.encounters.enemy || 0, when: timeAgo(p.encounters.last) })}">${t("{n}× gesehen", { n: p.encounters.n })}</span>` : "";
+    const enc = encounterChip(p.encounters);
     const rr = p.rank ? (p.rank.tier > 2 ? `<div class="sub num">${p.rank.rr} RR${p.rank.leaderboard ? ` · #${p.rank.leaderboard}` : ""}</div>` : "") : "";
     const afk = p.form && p.form.afk ? `<span class="chip warn" title="${t("AFK-Strafen in den letzten Matches")}">AFK ${p.form.afk}</span>` : "";
     const wr = p.act ? (p.act.wr !== null ? `${cv(p.act.wr, 50, p.act.wr + "%", { abs: true, scale: 12, label: t("Neutral"), baseText: "50%" })}<div class="sub">${t("{n} Spiele", { n: p.act.games })}</div>` : "–") : p.hidden ? "–" : `<span class="skel" style="width:30px"></span>`;
@@ -390,10 +395,24 @@ function teamTable(title, players, side, state, lobby) {
       <td>${enc}</td></tr>`;
   }).join("");
   return `<div class="team"><div class="team-title ${side}" data-a><span class="name">${title}</span><span class="avg">${aT ? t("Ø Rang {rank}", { rank: esc(tierName(aT)) }) : ""}</span></div>
-    <table class="players ${side}"><colgroup><col style="width:19%"><col style="width:11%"><col style="width:14%"><col style="width:6%"><col style="width:12%"><col style="width:17%"><col style="width:5%"><col style="width:10%"><col style="width:110px"></colgroup>
+    <table class="players ${side}"><colgroup><col style="width:19%"><col style="width:11%"><col style="width:14%"><col style="width:6%"><col style="width:12%"><col style="width:17%"><col style="width:5%"><col style="width:10%"><col style="width:132px"></colgroup>
     <thead><tr><th>${t("Spieler")}</th><th>${t("Rang")}</th><th>${t("Peak")}</th><th>${t("Act-WR")}</th><th>${t("Form, letzte 10")}</th><th>${t("Letztes Match")}</th><th>${t("Level")}</th><th>${t("Skin")}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
+
+function encounterChip(e) {
+  if (!e) return "";
+  const sh = e.shared;
+  if (!sh) return `<span class="chip seen" title="${t("{a}× im Team, {e}× als Gegner, zuletzt {when}", { a: e.ally || 0, e: e.enemy || 0, when: timeAgo(e.last) })}">${t("{n}× gesehen", { n: e.n })}</span>`;
+  const games = sh.with_w + sh.with_l + sh.vs_w + sh.vs_l;
+  const parts = [];
+  if (sh.with_w + sh.with_l) parts.push(t("zusammen: {w} Siege, {l} Niederlagen", { w: sh.with_w, l: sh.with_l }));
+  if (sh.vs_w + sh.vs_l) parts.push(t("gegeneinander: du {w} Siege, {l} Niederlagen", { w: sh.vs_w, l: sh.vs_l }));
+  const last = t("Zuletzt {when} {rel}, {res}, K/D {kd}", { when: timeAgo(sh.last_ms), rel: sh.last_same ? t("im selben Team") : t("als Gegner"), res: sh.last_won ? t("gewonnen") : t("verloren"), kd: esc(sh.last_kd) });
+  const vs = sh.vs_w + sh.vs_l, cls = vs ? (sh.vs_w > sh.vs_l ? "good" : sh.vs_w < sh.vs_l ? "warn" : "") : "";
+  const label = vs ? t("{w}:{l} als Gegner", { w: sh.vs_w, l: sh.vs_l }) : t("{n}× zusammen", { n: games });
+  return `<span class="chip seen ${cls}" data-tip="${esc(`<b>${t("{n} gemeinsame Matches", { n: games })}</b><br>${parts.join("<br>")}<br><span class='faint'>${last}</span>`)}">${label}</span>`;
+}
 
 // ---------------------------------------------------------------- Gegner-Scouting
 function scoutTip(x) { return `<b>${esc(x.title)}</b><br>${esc(x.text)}${x.hint ? `<br><span class='tip-hint'>${esc(x.hint)}</span>` : ""}`; }
@@ -431,7 +450,7 @@ function predictionCard(pr) {
     const cls = f.pp > 0.4 ? "res-w" : f.pp < -0.4 ? "res-l" : "faint";
     return `<div class="pf-row"><span>${esc(f.label)}</span><span class="num faint">${esc(f.ally)} : ${esc(f.enemy)}</span><span class="num ${cls}">${f.pp > 0 ? "+" : ""}${fmt(f.pp, 1)} %</span></div>`;
   }).join("");
-  return `<div class="card pred-card" data-a>${cardHead(t("Siegchance"), t("Schätzung aus Rang, Momentum, Act-Siegquote, Form und Party"))}
+  return `<div class="card pred-card" data-a>${cardHead(t("Siegchance"), t("Schätzung aus Rang, Momentum, Act-Siegquote und Form"))}
     <div class="pred-bar"><div class="a" style="width:${pr.ally}%"><b class="num">${pr.ally}%</b> ${t("Dein Team")}</div><div class="e" style="width:${pr.enemy}%">${t("Gegner")} <b class="num">${pr.enemy}%</b></div></div>
     <div class="pf">${rows}</div>
     <div class="faint" style="font-size:12px;margin-top:8px">${pr.confidence === "low" ? t("Wenig Daten (ungewertete oder unbekannte Spieler) – die Schätzung ist unsicher.") + " " : ""}${t("Ein einzelnes Match hat viel Zufall: Auch bei 60 % verliert man 4 von 10 solcher Matches.")}</div></div>`;
@@ -478,12 +497,181 @@ async function showPlayer(puuid, live) {
   openModal(`
     <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px">${agentIcon(p?.agent)}<div><h2>${esc(d.name || p?.name || "")}</h2><div class="muted">${esc(p?.agent?.name || "")}${p?.level ? `, ${t("Level")} ${p.level}` : ""}</div></div>
       <div style="margin-left:auto;display:flex;gap:28px">${rankBadge(d.rank, `<div class="sub">${t("{rr} RR, aktuell", { rr: d.rank.rr })}</div>`)}${d.peak ? rankBadge(d.peak, `<div class="sub">${t("Peak in {act}", { act: esc(d.peak.act || "") })}</div>`) : ""}</div></div>
+    <div class="rc-actions" style="margin:-8px 0 16px"><button class="btn" id="pl-share">${t("Als Bild kopieren")}</button><span class="sync-msg" id="pl-msg"></span></div>
     ${scoutSection(p, live)}
     <div class="grid g3">
       <div class="card">${cardHead(t("Letzte Matches"), t("gegen den eigenen Schnitt"))}${rows ? `<table class="data"><thead><tr><th>${t("Agent")}</th><th>${t("Map")}</th><th>${t("Ergebnis")}</th><th class="r">K/D/A</th><th class="r">K/D</th><th class="r">ACS</th><th class="r">ADR</th><th class="r">HS%</th><th class="r">KAST</th><th class="r">RR</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="muted">${t("Keine Competitive-Matches gefunden.")}</div>`}
         <div style="margin-top:14px">${formSpark(d.form.rr)}</div></div>
       <div class="card">${cardHead(t("Rang pro Act"))}<table class="data"><thead><tr><th>${t("Act")}</th><th>${t("Ende")}</th><th>${t("Peak")}</th><th class="r">${t("Spiele")}</th><th class="r">${t("WR")}</th></tr></thead><tbody>${acts}</tbody></table></div>
     </div>`);
+  $("#pl-share")?.addEventListener("click", async (e) => {
+    const name = d.name || p?.name || "";
+    const stats = [];
+    if (d.act && d.act.games) stats.push([t("Act-WR"), d.act.wr + "%"], [t("Spiele"), String(d.act.games)]);
+    if (ms.length) stats.push(["K/D", fmt(base.kd, 2)], ["ACS", String(Math.round(base.acs))], ["HS %", Math.round(base.hs) + "%"]);
+    const c = await shareCard({
+      kicker: t("Spielerkarte"), title: name.split("#")[0] || t("Spieler"), accent: p?.side === "enemy" ? "#ff5d73" : "#45d6c4",
+      sub: [p?.agent?.name, d.peak ? (d.peak.act ? t("Peak {rank} in {act}", { rank: d.peak.name, act: d.peak.act }) : `${t("Peak")} ${d.peak.name}`) : ""].filter(Boolean).join(", "),
+      icon: p?.agent?.icon, badge: d.rank ? { icon: d.rank.icon, text: `${d.rank.name}${d.rank.tier > 2 ? `, ${d.rank.rr} RR` : ""}` } : null,
+      stats: stats.length ? stats : [[t("Rang"), d.rank?.name || "–"]],
+      lines: ms.length ? [t("Schnitt aus den letzten {n} Matches", { n: ms.length })] : [],
+    });
+    await deliverImage(c, "valoscope-spieler.png", $("#pl-msg"), e.currentTarget);
+  });
+}
+
+// ================================================================== Rückblick nach dem Match
+function recapView(rc) {
+  const m = rc.match, mi = rc.map_info || {};
+  const splash = mi.splash ? `background-image:linear-gradient(100deg,rgba(24,32,51,.97) 40%,rgba(24,32,51,.65)),url('${esc(mi.splash)}')` : "";
+  const res = m.draw ? t("Unentschieden") : won(m.won);
+  const rr = m.rr !== null && m.rr !== undefined ? `<span class="recap-rr delta ${m.rr >= 0 ? "pos" : "neg"}">${m.rr > 0 ? "+" : ""}${m.rr} RR</span>` : "";
+  const rank = rc.rank_after ? `<div class="recap-rank">${rankIcon(rc.rank_after)}<div><div>${esc(rc.rank_after.name)}</div><div class="sub num">${rc.rr_after} RR</div></div></div>` : "";
+  const pred = rc.prediction !== null && rc.prediction !== undefined
+    ? `<span>${t("Siegchance vorher")} <b>${rc.prediction} %</b>${m.draw ? "" : ` <span class="${(rc.prediction > 50) === m.won ? "res-w" : "res-l"}">${rc.prediction === 50 ? "" : (rc.prediction > 50) === m.won ? t("lag richtig") : t("lag daneben")}</span>`}</span>` : "";
+  const cmp = rc.compare.map((c) => {
+    const better = c.value > c.avg, same = Math.abs(c.value - c.avg) < (c.key === "kd" ? 0.05 : 1);
+    const maxv = Math.max(c.value, c.avg) * 1.15 || 1;
+    const fmtv = (v) => (c.key === "kd" ? fmt(v, 2) : c.key.endsWith("pct") ? Math.round(v) + "%" : Math.round(v));
+    return `<div class="rc-row"><span class="lbl">${c.label}</span>
+      <div class="rc-bars"><div class="rc-bar me ${same ? "" : better ? "up" : "down"}" style="width:${(100 * c.value) / maxv}%"></div><div class="rc-avg" style="left:${(100 * c.avg) / maxv}%" title="${t("dein Schnitt")}"></div></div>
+      <span class="num val">${fmtv(c.value)}</span><span class="num faint avg">${t("Ø {v}", { v: fmtv(c.avg) })}</span></div>`;
+  }).join("");
+  const hl = rc.highlights.length ? `<ul class="rc-hl">${rc.highlights.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>` : `<div class="muted">${t("Keine besonderen Highlights in diesem Match.")}</div>`;
+  return `<div class="recap" id="recap">
+    <div class="match-head hero recap-head" style="${splash}" data-a>${RETICLE}
+      <div><div class="kicker">${t("Rückblick")}, ${esc(timeAgo(m.start_ms))}</div>
+        <div class="recap-result ${m.draw ? "" : m.won ? "res-w" : "res-l"}">${res} <span class="num">${esc(m.score)}</span> ${rr}</div>
+        <div class="meta"><span>${agentIcon(m.agent, "sm")} <b>${esc(m.agent.name)}</b></span><span>${t("Map")} <b>${esc(m.map)}</b></span><span>${t("Modus")} <b>${esc(m.queue)}</b></span>
+          <span><b class="num">${m.kills}/${m.deaths}/${m.assists}</b></span>${rc.place ? `<span>${t("Platz {p} von {n} nach ACS", { p: rc.place, n: rc.lobby_size })}</span>` : ""}${pred}</div></div>
+      ${rank}
+    </div>
+    <div class="grid g2 recap-grid">
+      <div class="card" data-a>${cardHead(t("Gegen deinen Schnitt"), rc.history_n ? t("letzte {n} Matches im selben Modus", { n: rc.history_n }) : "")}
+        ${cmp || `<div class="muted">${t("Für einen Vergleich fehlen noch frühere Matches in diesem Modus.")}</div>`}</div>
+      <div class="card" data-a>${cardHead(t("Highlights"))}${hl}
+        <div class="rc-tip"><div class="lbl">${t("Fürs nächste Match")}</div>${esc(rc.tip)}</div>
+        <div class="rc-actions"><button class="btn" id="rc-share">${t("Als Bild kopieren")}</button><button class="btn ghost" id="rc-detail">${t("Match-Details")}</button><span class="sync-msg" id="rc-msg"></span></div></div>
+    </div></div>`;
+}
+function bindRecap(root, rc) {
+  $("#rc-detail", root)?.addEventListener("click", () => showMatch(rc.match.match_id));
+  $("#rc-share", root)?.addEventListener("click", async (e) => {
+    const m = rc.match;
+    const c = await shareCard({
+      kicker: t("Match-Rückblick"), title: `${m.draw ? t("Unentschieden") : won(m.won)} ${m.score}`, accent: m.draw ? "#9ba6c0" : m.won ? "#45d6c4" : "#ff5d73",
+      sub: `${m.agent.name}, ${m.map}${m.rr !== null && m.rr !== undefined ? `, ${m.rr > 0 ? "+" : ""}${m.rr} RR` : ""}`,
+      icon: m.agent.icon, badge: rc.rank_after ? { icon: rc.rank_after.icon, text: rc.rank_after.name } : null, bg: (rc.map_info || {}).splash,
+      stats: [["K/D/A", `${m.kills}/${m.deaths}/${m.assists}`], ...rc.compare.map((x) => [x.label, x.key === "kd" ? fmt(x.value, 2) : x.key.endsWith("pct") ? Math.round(x.value) + "%" : String(Math.round(x.value)), x.value >= x.avg])],
+      lines: rc.highlights.slice(0, 3),
+    });
+    await deliverImage(c, "valoscope-rueckblick.png", $("#rc-msg", root), e.currentTarget);
+  });
+}
+
+// ================================================================== Bild teilen
+const loadImg = (src) => new Promise((ok) => { if (!src) return ok(null); const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+async function shareCard(o) {
+  await document.fonts?.ready;
+  const W = 1000, H = 520, c = document.createElement("canvas");
+  c.width = W * 2; c.height = H * 2;
+  const g = c.getContext("2d");
+  g.scale(2, 2);
+  g.fillStyle = "#121826"; g.fillRect(0, 0, W, H);
+  const bg = await loadImg(o.bg);
+  if (bg) {
+    const sc = Math.max(W / bg.width, H / bg.height);
+    g.globalAlpha = 0.35; g.drawImage(bg, (W - bg.width * sc) / 2, (H - bg.height * sc) / 2, bg.width * sc, bg.height * sc); g.globalAlpha = 1;
+    const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0.3, "rgba(18,24,38,.97)"); gr.addColorStop(1, "rgba(18,24,38,.55)");
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  }
+  g.fillStyle = o.accent; g.fillRect(0, 0, 6, H);
+  const font = (w, sz, fam = "Chakra Petch") => `${w} ${sz}px "${fam}", "Segoe UI", sans-serif`;
+  const icon = await loadImg(o.icon);
+  let x0 = 56;
+  if (icon) { g.drawImage(icon, 56, 52, 96, 96); x0 = 176; }
+  g.fillStyle = "#9ba6c0"; g.font = font(600, 18, "Barlow Semi Condensed"); g.fillText(o.kicker, x0, 72);
+  g.fillStyle = o.accent; g.font = font(700, 48); g.fillText(o.title, x0, 124);
+  g.fillStyle = "#e8ecf5"; g.font = font(500, 22, "Barlow"); g.fillText(o.sub || "", x0, 158);
+  if (o.badge) {
+    const bi = await loadImg(o.badge.icon);
+    g.font = font(600, 22); const tw = g.measureText(o.badge.text).width;
+    const bx = W - 56 - tw - (bi ? 72 : 0);
+    if (bi) g.drawImage(bi, bx, 70, 60, 60);
+    g.fillStyle = "#e8ecf5"; g.fillText(o.badge.text, bx + (bi ? 72 : 0), 108);
+  }
+  const cols = o.stats.slice(0, 6), cw = (W - 112) / cols.length;
+  cols.forEach(([label, value, up], i) => {
+    const x = 56 + i * cw;
+    g.fillStyle = "rgba(255,255,255,.04)"; g.fillRect(x, 210, cw - 12, 104);
+    g.fillStyle = "#67728e"; g.font = font(600, 16, "Barlow Semi Condensed"); g.fillText(label, x + 16, 240);
+    g.fillStyle = up === undefined ? "#e8ecf5" : up ? "#5be49b" : "#ff9a5c";
+    let sz = 34; g.font = font(700, sz);
+    while (sz > 16 && g.measureText(value).width > cw - 44) { sz -= 2; g.font = font(700, sz); }
+    g.fillText(value, x + 16, 290);
+  });
+  g.font = font(500, 20, "Barlow"); g.fillStyle = "#e8ecf5";
+  (o.lines || []).forEach((l, i) => { g.fillStyle = o.accent; g.fillRect(56, 360 + i * 36, 4, 22); g.fillStyle = "#e8ecf5"; g.fillText(l, 72, 378 + i * 36); });
+  g.fillStyle = "#67728e"; g.font = font(700, 16); g.fillText("VALOSCOPE", W - 56 - g.measureText("VALOSCOPE").width, H - 32);
+  g.fillStyle = "#f5d34a"; g.beginPath(); g.arc(W - 56 - g.measureText("VALOSCOPE").width - 14, H - 37, 5, 0, 7); g.fill();
+  return c;
+}
+async function deliverImage(canvas, filename, msgEl, btn) {
+  if (btn) btn.disabled = true;
+  let blob = null;
+  try { blob = await new Promise((ok) => canvas.toBlob(ok, "image/png")); } catch (e) { blob = null; }
+  if (!blob) {
+    if (btn) btn.disabled = false;
+    if (msgEl) { msgEl.className = "sync-msg show warn"; msgEl.textContent = t("Das Bild konnte nicht erstellt werden."); }
+    return;
+  }
+  let text = t("Bild kopiert. Du kannst es jetzt z. B. in Discord einfügen."), cls = "ok";
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+  } catch (e) {
+    // Zwischenablage nicht erlaubt: als Datei speichern
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    text = t("Bild als {f} gespeichert.", { f: filename }); cls = "info";
+  }
+  if (btn) btn.disabled = false;
+  if (msgEl) { msgEl.className = "sync-msg show " + cls; msgEl.textContent = text; setTimeout(() => msgEl.classList.remove("show"), 5000); }
+}
+
+// ================================================================== Analyse: Siegchance prüfen
+async function renderPredictions() {
+  const d = await api("predictions");
+  const v = view();
+  if (!d.n) {
+    v.innerHTML = empty(t("Noch keine ausgewerteten Matches"), t("ValoScope merkt sich ab jetzt die Siegchance jedes Matches und vergleicht sie später mit dem Ergebnis. Nach einigen Matches siehst du hier, wie gut sie stimmt.")
+      + (d.pending ? `<br>${t("{n} Matches warten noch auf das Ergebnis.", { n: d.pending })}` : ""));
+    return finishRender();
+  }
+  const few = d.n < 30;
+  const bucketRows = d.buckets.map((b) => `<div class="cal-row"><span class="lbl">${esc(b.label)}</span>
+      <div class="cal-bars"><div class="cal-bar pred" style="width:${b.pred}%"><span>${t("erwartet {v} %", { v: b.pred })}</span></div><div class="cal-bar real" style="width:${Math.max(b.wr, 2)}%"><span>${t("gewonnen {v} %", { v: b.wr })}</span></div></div>
+      <span class="num faint">${t("{n} Matches", { n: b.n })}</span></div>`).join("");
+  const facRows = d.factors.map((f) => `<tr><td>${esc(f.label)}</td><td class="r num">${f.n}</td><td class="r num">${cv(f.right, 50, f.right + "%", { abs: true, scale: 10, label: t("Münzwurf"), baseText: "50%" })}</td></tr>`).join("");
+  const recent = d.recent.map((r) => {
+    const hit = r.ally === 50 ? "" : (r.ally > 50) === r.won;
+    return `<tr><td>${esc(r.map)}</td><td class="num ${r.won ? "res-w" : "res-l"}">${esc(r.score)}</td><td class="r num">${r.ally} %</td><td class="r">${hit === "" ? "–" : hit ? `<span class="res-w">${t("richtig")}</span>` : `<span class="res-l">${t("daneben")}</span>`}</td><td class="r faint">${esc(timeAgo(r.start_ms))}</td></tr>`;
+  }).join("");
+  v.innerHTML = `
+    ${few ? `<div class="idle-note" data-a>${t("Noch wenig Daten: Aussagekräftig wird das ab etwa 30 Matches. Bisher {n}.", { n: d.n })}</div>` : ""}
+    <div class="kpi-grid g4">
+      ${kpi(t("Ausgewertete Matches"), num(d.n), d.pending ? t("{n} warten noch auf das Ergebnis", { n: d.pending }) : "")}
+      ${kpi(t("Favorit gewann"), d.hit_rate === null ? "–" : num(d.hit_rate, 0, "%"), t("in {n} Matches mit klarem Favoriten", { n: d.decided }))}
+      ${kpi(t("Ø Siegchance"), num(d.avg_pred, 0, "%"), t("tatsächlich gewonnen: {wr} %", { wr: d.win_rate }))}
+      ${kpi(t("Genauigkeit"), d.better_than_coin ? t("besser als Raten") : t("nicht besser als Raten"), t("Brier-Score {b}, Raten wäre 0,25", { b: fmt(d.brier, 3) }))}
+    </div>
+    <div class="grid g2 mt">
+      <div class="card" data-a>${cardHead(t("Stimmen die Prozente?"), t("erwartet gegen tatsächlich gewonnen"))}${bucketRows}
+        <div class="faint" style="font-size:13px;margin-top:10px">${t("Liegen beide Balken ähnlich lang, ist die Siegchance gut eingestellt. Ist der gewonnene Balken kürzer, ist sie zu optimistisch.")}</div></div>
+      <div class="card" data-a>${cardHead(t("Welche Faktoren treffen?"), t("wenn ein Faktor deutlich für eine Seite sprach"))}
+        ${facRows ? `<table class="data"><thead><tr><th>${t("Faktor")}</th><th class="r">${t("Matches")}</th><th class="r">${t("lag richtig")}</th></tr></thead><tbody>${facRows}</tbody></table>` : `<div class="muted">${t("Noch zu wenige Matches mit deutlichen Faktoren.")}</div>`}</div>
+    </div>
+    <div class="card mt" data-a>${cardHead(t("Letzte Vorhersagen"))}<table class="data"><thead><tr><th>${t("Map")}</th><th>${t("Ergebnis")}</th><th class="r">${t("Siegchance")}</th><th class="r">${t("Vorhersage")}</th><th class="r"></th></tr></thead><tbody>${recent}</tbody></table></div>`;
+  finishRender();
 }
 
 // ================================================================== Profil: Übersicht
@@ -512,11 +700,14 @@ async function renderOverview() {
       </div>
     </div>
     <div class="stat-line" data-a><span>ADR <b>${fmt(s.adr, 0)}</b></span><span>KAST <b>${s.kast_pct}%</b></span><span>${t("First Kills")} <b>${s.fk}</b></span><span>${t("First Deaths")} <b>${s.fd}</b></span><span>${t("Multi-Kills")} <b>${s.multi3}</b></span>${s.aces ? `<span>${t("Aces")} <b>${s.aces}</b></span>` : ""}</div>
-    <div class="card" data-a>${cardHead(t("RR-Verlauf"), t("Competitive, jeder Punkt ist ein Match"))}<div class="chart-wrap" id="rrchart"></div></div>
+    <div class="card" data-a>${cardHead(t("RR-Verlauf"), t("Competitive, jeder Punkt ist ein Match"), seg("rr-seg", [["act", t("Aktueller Act")], ["all", t("Alle")]], S.rrScope))}<div class="rr-sum" id="rrsum"></div><div class="chart-wrap" id="rrchart"></div></div>
     <div class="card mt" data-a>${cardHead(t("Aufschlüsselung"), "", seg("bd-seg", [["map", t("Maps")], ["agent", t("Agenten")]], S.breakdown) + legend(t("dein Schnitt")))}
       <table class="data"><thead><tr><th>${S.breakdown === "map" ? t("Map") : t("Agent")}</th><th class="r">${t("Spiele")}</th><th style="width:22%">${t("Winrate")}</th><th class="r">K/D</th><th class="r">ACS</th><th class="r">ADR</th><th class="r">HS%</th><th class="r">KAST</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   $$("#bd-seg button", v).forEach((b) => b.addEventListener("click", () => { S.breakdown = b.dataset.v; S.animate = false; renderOverview(); }));
-  drawRR($("#rrchart"), d.rr_series);
+  $$("#rr-seg button", v).forEach((b) => b.addEventListener("click", () => {
+    S.rrScope = b.dataset.v; $$("#rr-seg button", v).forEach((x) => x.classList.toggle("active", x === b)); drawRRScoped(d);
+  }));
+  drawRRScoped(d);
   finishRender();
 }
 function statRow(label, m, s) {
@@ -528,6 +719,39 @@ function statRow(label, m, s) {
     <td class="r num">${c(m.kd, s.kd, fmt(m.kd, 2), { scale: 0.25, digits: 2 })}</td><td class="r num">${c(m.acs, s.acs, m.acs, { scale: 0.2, digits: 0 })}</td>
     <td class="r num">${c(m.adr, s.adr, fmt(m.adr, 0), { scale: 0.2, digits: 0 })}</td><td class="r num">${c(m.hs_pct, s.hs_pct, pct(m.hs_pct), { abs: true, scale: 6 })}</td>
     <td class="r num">${c(m.kast_pct, s.kast_pct, m.kast_pct + "%", { abs: true, scale: 10, digits: 0 })}</td></tr>`;
+}
+function rrScoped(d) {
+  const act = d.rr_series.filter((s) => s.season && s.season === d.current_act);
+  return S.rrScope === "act" && act.length ? act : d.rr_series.slice(-60);
+}
+function drawRRScoped(d) {
+  const series = rrScoped(d);
+  drawRR($("#rrchart"), series);
+  const sum = $("#rrsum");
+  if (!sum) return;
+  if (series.length < 2) { sum.innerHTML = ""; return; }
+  const first = series[0], lastP = series[series.length - 1];
+  const delta = lastP.value - (first.value - first.earned);
+  const peak = series.reduce((a, b) => (b.value > a.value ? b : a));
+  const wins = series.filter((x) => x.earned > 0).length;
+  const st = streaks(series).sort((a, b) => b.len - a.len)[0];
+  sum.innerHTML = `<span>${S.rrScope === "act" && series.some((x) => x.season === d.current_act) ? t("Im Act") : t("Im Zeitraum")} <b class="delta ${delta >= 0 ? "pos" : "neg"}">${delta > 0 ? "+" : ""}${delta} RR</b></span>
+    <span>${t("Bester Stand")} <b>${esc(peak.tier.name)}, ${peak.rr} RR</b></span>
+    <span>${t("{w} von {n} gewonnen", { w: wins, n: series.length })}</span>
+    ${st ? `<span>${t("Längste Serie")} <b class="${st.win ? "res-w" : "res-l"}">${st.win ? t("{n} Siege", { n: st.len }) : t("{n} Niederlagen", { n: st.len })}</b></span>` : ""}`;
+}
+// Serien von mindestens 3 Siegen oder Niederlagen am Stück
+function streaks(series) {
+  const out = [];
+  let i = 0;
+  while (i < series.length) {
+    const win = series[i].earned > 0;
+    let j = i;
+    while (j + 1 < series.length && (series[j + 1].earned > 0) === win && series[j + 1].earned !== 0) j++;
+    if (j - i + 1 >= 3 && series[i].earned !== 0) out.push({ from: i, to: j, len: j - i + 1, win });
+    i = j + 1;
+  }
+  return out;
 }
 function drawRR(el, series) {
   if (!series.length) { el.innerHTML = `<div class="muted">${t("Noch keine Competitive-Matches mit RR-Daten.")}</div>`; return; }
@@ -545,10 +769,12 @@ function drawRR(el, series) {
   const pts = series.map((s, i) => [x(i), y(s.value)]);
   const path = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("");
   const area = `${path}L${pts[pts.length - 1][0]},${H - pb}L${pts[0][0]},${H - pb}Z`;
-  const dots = series.length <= 45 ? series.map((s, i) => `<circle class="pop-in" cx="${pts[i][0]}" cy="${pts[i][1]}" r="3.5" fill="${s.earned >= 0 ? "var(--win)" : "var(--loss)"}" stroke="var(--slate-1)" stroke-width="1.5"/>`).join("") : "";
+  const half = series.length > 1 ? (x(1) - x(0)) / 2 : 20;
+  const bands = streaks(series).map((b) => `<rect class="streak-band ${b.win ? "w" : "l"}" x="${(x(b.from) - half).toFixed(1)}" y="${pt}" width="${(x(b.to) - x(b.from) + 2 * half).toFixed(1)}" height="${H - pt - pb}"><title>${b.win ? t("{n} Siege am Stück", { n: b.len }) : t("{n} Niederlagen am Stück", { n: b.len })}</title></rect>`).join("");
+  const dots = series.length <= 60 ? series.map((s, i) => `<circle class="pop-in" cx="${pts[i][0]}" cy="${pts[i][1]}" r="3.5" fill="${s.earned >= 0 ? "var(--win)" : "var(--loss)"}" stroke="var(--slate-1)" stroke-width="1.5"/>`).join("") : "";
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}">
     <defs><linearGradient id="rrfill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#45d6c4" stop-opacity=".2"/><stop offset="1" stop-color="#45d6c4" stop-opacity="0"/></linearGradient></defs>
-    <g class="axis">${grid}</g><path d="${area}" fill="url(#rrfill)" class="fresh"/>
+    <g class="axis">${grid}</g>${bands}<path d="${area}" fill="url(#rrfill)" class="fresh"/>
     <path d="${path}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" pathLength="1" class="draw"/>${dots}
     <line id="xh" y1="${pt}" y2="${H - pb}" stroke="var(--text-muted)" stroke-dasharray="3 3" visibility="hidden"/>
     <circle id="xp" r="6" fill="none" stroke="var(--signal)" stroke-width="2" visibility="hidden"/>
@@ -560,7 +786,9 @@ function drawRR(el, series) {
     const s = series[i];
     xh.setAttribute("x1", pts[i][0]); xh.setAttribute("x2", pts[i][0]); xh.setAttribute("visibility", "visible");
     xp.setAttribute("cx", pts[i][0]); xp.setAttribute("cy", pts[i][1]); xp.setAttribute("visibility", "visible");
-    tooltip(`<b>${esc(s.tier.name)}, ${s.rr} RR</b><br><span class="delta ${s.earned >= 0 ? "pos" : "neg"}">${s.earned > 0 ? "+" : ""}${s.earned} RR</span> ${t("auf {map}", { map: esc(s.map) })}<br><span class="faint">${dateTime(s.start_ms)}</span>`, ev);
+    const sb = streaks(series).find((b) => i >= b.from && i <= b.to);
+    const sbText = sb ? `<br><span class="${sb.win ? "res-w" : "res-l"}">${sb.win ? t("{n} Siege am Stück", { n: sb.len }) : t("{n} Niederlagen am Stück", { n: sb.len })}</span>` : "";
+    tooltip(`<b>${esc(s.tier.name)}, ${s.rr} RR</b><br><span class="delta ${s.earned >= 0 ? "pos" : "neg"}">${s.earned > 0 ? "+" : ""}${s.earned} RR</span> ${t("auf {map}", { map: esc(s.map) })}${sbText}<br><span class="faint">${dateTime(s.start_ms)}</span>`, ev);
   });
   hit.addEventListener("mouseleave", () => { tooltip(null); xh.setAttribute("visibility", "hidden"); xp.setAttribute("visibility", "hidden"); });
 }
@@ -1119,6 +1347,7 @@ async function renderSettings() {
         <select data-k="skin_weapon">${["Vandal", "Phantom", "Operator", "Sheriff", "Ghost", "Spectre", "Classic", "Melee"].map((w) => `<option ${w === c.skin_weapon ? "selected" : ""}>${w}</option>`).join("")}</select></div>
       <div class="setting"><div><div>${t("Form der Spieler laden")}</div><div class="desc">${t("RR-Verlauf und letztes Match jedes Spielers. Das braucht mehr Anfragen an Riot.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="live_form" ${c.live_form ? "checked" : ""}><span></span></label></div>
+      <div class="setting"><div><div>${t("Overlay")}</div><div class="desc">${t("Kleines Fenster, das über anderen Fenstern bleibt: Ränge, Partys und Siegchance auf einen Blick. Über dem Spiel sichtbar, wenn Valorant im Modus „Vollbild im Fenster“ läuft.")}</div></div><button class="btn" id="s-overlay">${t("Overlay öffnen")}</button></div>
       <div class="setting"><div><div>${t("Siegchance anzeigen")}</div><div class="desc">${t("Zeigt im laufenden Match die geschätzte Siegchance deines Teams. Sie ist eine grobe Schätzung aus Rang, Momentum und Form.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="show_prediction" ${c.show_prediction !== false ? "checked" : ""}><span></span></label></div>
       <div class="setting"><div><div>${t("Gegner-Scouting")}</div><div class="desc">${t("Lädt im laufenden Match die letzten Matches jedes Gegners und zeigt Stärken und Schwächen. Braucht etwa eine Minute und viele Anfragen an Riot. Spieler im Streamer-Modus werden nicht analysiert.")}</div></div>
@@ -1140,6 +1369,7 @@ async function renderSettings() {
     <div class="card" data-a>${cardHead(t("Über ValoScope"))}
       <div class="setting"><div><div>${t("Version {v}", { v: esc(u.current) })}</div><div class="desc" id="s-upd-msg">${updateMsg(u)}</div></div>
         <button class="btn" id="s-upd" ${u.configured ? "" : "disabled"}>${t("Nach Updates suchen")}</button></div>
+      <div class="setting"><div><div>${t("Diagnose kopieren")}</div><div class="desc">${t("Kopiert Version, Status und die letzten Log-Zeilen in die Zwischenablage, ohne Namen, IDs und Benutzerpfade. Hilft bei der Fehlersuche.")}</div><div class="sync-msg" id="s-diag-msg"></div></div><button class="btn" id="s-diag">${t("Kopieren")}</button></div>
       <div class="setting"><div><div>${t("Beim Start nach Updates suchen")}</div><div class="desc">${t("Fragt bei GitHub die neueste Version ab. Installiert wird nur, wenn du es bestätigst.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="update_check" ${c.update_check !== false ? "checked" : ""}><span></span></label></div>
       <div class="legal">${t("ValoScope nutzt wie VALORANT-rank-yoinker die lokale Riot-Client-API und inoffizielle Riot-Endpunkte. Es liest keinen Spielspeicher und verändert nichts am Spiel. Riot unterstützt das nicht offiziell, die Nutzung erfolgt auf eigenes Risiko. Spieler im Streamer-Modus bleiben anonym.")}</div>
@@ -1163,6 +1393,22 @@ async function renderSettings() {
     if (nu) { $("#s-upd-msg").innerHTML = updateMsg(nu); bindShow(); }
   });
   $("#s-older").addEventListener("click", (e) => runSync(e.currentTarget, true, $("#s-older-msg")));
+  $("#s-overlay").addEventListener("click", toggleOverlay);
+  $("#s-diag").addEventListener("click", async (e) => {
+    const btn = e.currentTarget, msg = $("#s-diag-msg");
+    btn.disabled = true;
+    let text = "";
+    try { text = (await post("diagnose")).text || ""; } catch (err) { text = ""; }
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (err) {
+      const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand("copy"); } catch (err2) { ok = false; }
+      ta.remove();
+    }
+    btn.disabled = false;
+    msg.className = "sync-msg show " + (ok && text ? "ok" : "warn");
+    msg.textContent = ok && text ? t("Kopiert. Füge es in deine Nachricht ein.") : t("Kopieren hat nicht geklappt.");
+  });
   finishRender();
 }
 // Sync aus den Einstellungen: Knopf zeigt Fortschritt, danach eine Rückmeldung mit dem Ergebnis
@@ -1283,10 +1529,59 @@ document.addEventListener("keydown", (e) => {
 });
 addEventListener("resize", () => {
   moveInk(); movePill();
-  if (pageKey() === "overview" && S.statsCache && !S.statsCache.empty) drawRR($("#rrchart"), S.statsCache.rr_series);
+  if (pageKey() === "overview" && S.statsCache && !S.statsCache.empty) drawRRScoped(S.statsCache);
 });
 document.fonts?.ready.then(() => { moveInk(); movePill(); });
-(async () => {
+// ================================================================== Overlay (kleines Fenster)
+const IS_OVERLAY = new URLSearchParams(location.search).has("overlay");
+async function toggleOverlay() {
+  let r = null;
+  try { r = await post("overlay"); } catch (e) { r = null; }
+  if (!r || r.mode === "browser") window.open("/?overlay=1", "valoscope-overlay", "width=460,height=560");
+}
+function overlayRow(p) {
+  const rank = p.rank ? `<span class="ov-rank">${rankIcon(p.rank)}<span class="num">${p.rank.tier > 2 ? p.rank.rr : ""}</span></span>` : p.hidden ? "" : `<span class="skel" style="width:40px"></span>`;
+  const party = p.party !== null && p.party !== undefined ? `<span class="party-dot ${p.party_guess ? "guess" : ""}" style="background:${PARTY_COLORS[p.party % 5]}"></span>` : "";
+  const tag = p.scout && p.scout.tips && p.scout.tips[0] ? `<span class="stag ${p.side === "ally" ? ({ strong: "good", weak: "warn" }[p.scout.tips[0].kind] || p.scout.tips[0].kind) : p.scout.tips[0].kind}">${esc(p.scout.tips[0].tag)}</span>` : "";
+  const wr = p.act && p.act.wr !== null && p.act.wr !== undefined ? `<span class="num faint">${p.act.wr}%</span>` : "";
+  const name = p.hidden ? `<span class="faint">${esc(p.agent.name)}</span>` : esc((p.name || p.agent.name || "").split("#")[0]);
+  return `<div class="ov-row ${p.me ? "me" : ""}">${agentIcon(p.agent, "sm")}${party}<span class="ov-name">${name}</span>${tag}${wr}${rank}</div>`;
+}
+async function renderOverlay() {
+  const d = await api("live").catch(() => null);
+  const v = view();
+  if (!d || (d.state !== "PREGAME" && d.state !== "INGAME")) {
+    v.innerHTML = `<div class="ov-idle">${EMPTY_ICON}<div>${d && d.state === "OFFLINE" ? t("Valorant läuft nicht") : t("Gerade kein Match")}</div></div>`;
+    return;
+  }
+  const allies = d.players.filter((p) => p.side === "ally"), enemies = d.players.filter((p) => p.side === "enemy");
+  const pr = d.prediction && S.config?.show_prediction !== false ? d.prediction : null;
+  v.innerHTML = `<div class="ov-head"><b>${esc(d.map?.name || "")}</b><span class="faint">${esc(d.queue)}</span>
+      ${pr ? `<span class="ov-pred"><span style="color:var(--ally)">${pr.ally}%</span> : <span style="color:var(--enemy)">${pr.enemy}%</span></span>` : ""}</div>
+    ${pr ? `<div class="ov-bar"><div style="width:${pr.ally}%"></div></div>` : ""}
+    <div class="ov-team ally"><div class="ov-title">${t("Dein Team")}</div>${allies.map(overlayRow).join("")}</div>
+    ${enemies.length ? `<div class="ov-team enemy"><div class="ov-title">${t("Gegner")}</div>${enemies.map(overlayRow).join("")}</div>` : ""}`;
+}
+async function runOverlay() {
+  document.body.classList.add("overlay");
+  $("#splash")?.remove();
+  try { S.config = await api("config"); LANG = S.config.ui_language || "de"; } catch (e) { /* Standard */ }
+  document.body.classList.toggle("lang-ru", LANG === "ru");
+  document.title = "ValoScope Overlay";
+  let lastV = -1, lastCfg = 0;
+  const tick = async () => {
+    try {
+      const st = await api("status");
+      if (Date.now() - lastCfg > 10000) { S.config = await api("config"); lastCfg = Date.now(); }
+      if (st.live_version !== lastV) { lastV = st.live_version; await renderOverlay(); }
+    } catch (e) { /* Backend kurz weg: beim nächsten Mal wieder */ }
+  };
+  await tick();
+  setInterval(tick, 1500);
+}
+
+if (IS_OVERLAY) runOverlay(); else (async () => {
+  $("#overlay-btn").addEventListener("click", toggleOverlay);
   try { S.config = await api("config"); LANG = S.config.ui_language || "de"; } catch (e) { /* Standard: Deutsch */ }
   document.body.classList.toggle("lang-ru", LANG === "ru");
   applyStaticTexts();

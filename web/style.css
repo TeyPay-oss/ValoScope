@@ -172,7 +172,7 @@ h2.page { font-family: var(--display); font-weight: 600; font-size: 26px; margin
 .btn:hover { background: var(--slate-3); }
 .btn:active { transform: scale(.97); }
 .btn.ghost { background: transparent; border-color: var(--line); }
-.chip { display: inline-block; padding: 2px 8px; background: var(--slate-3); font-size: 12px; color: var(--text-secondary); border-radius: 4px; }
+.chip { display: inline-block; white-space: nowrap; padding: 2px 8px; background: var(--slate-3); font-size: 12px; color: var(--text-secondary); border-radius: 4px; }
 .chip.seen { background: rgba(167, 139, 250, .14); color: #c4b5fd; }
 .chip.warn { background: rgba(255, 154, 92, .14); color: var(--worse); }
 .skel { display: inline-block; height: 10px; width: 60px; border-radius: 3px;
@@ -637,3 +637,78 @@ svg.umap .u-wire:hover line:not(.hit) { stroke-width: .9; opacity: 1; }
 .sync-msg.info { color: var(--text-secondary); }
 .sync-msg.warn { color: var(--worse); }
 @media (prefers-reduced-motion: reduce) { .spin-dot { animation: none; border-right-color: currentColor; } }
+
+/* ---------------------------------------------------------------- Rückblick nach dem Match */
+.idle-note { color: var(--text-secondary); font-size: 14px; margin: 0 0 14px; padding: 10px 14px; border-left: 3px solid var(--slate-3); background: var(--slate-1); border-radius: 0 var(--radius) var(--radius) 0; }
+.idle-note b { color: var(--text-primary); margin-right: 6px; }
+.recap-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.recap-result { font-family: var(--display); font-weight: 700; font-size: 40px; line-height: 1.1; margin: 4px 0 10px; display: flex; align-items: baseline; gap: 14px; }
+.recap-result .num { color: var(--text-primary); }
+.recap-rr { font-size: 22px; }
+.recap-head .meta { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+.recap-head .meta .agent-ico { display: inline-flex; vertical-align: middle; margin-right: 4px; }
+.recap-rank { display: flex; align-items: center; gap: 12px; font-family: var(--display); font-weight: 600; font-size: 18px; flex-shrink: 0; }
+.recap-rank img { width: 64px; height: 64px; }
+.recap-grid { margin-top: 16px; }
+.rc-row { display: grid; grid-template-columns: 56px 1fr 52px 64px; align-items: center; gap: 12px; padding: 7px 0; }
+.rc-row .lbl { color: var(--text-secondary); font-size: 13px; }
+.rc-row .val { text-align: right; font-weight: 600; }
+.rc-row .avg { font-size: 12px; }
+.rc-bars { position: relative; height: 10px; background: var(--slate-2); border-radius: 3px; }
+.rc-bar { height: 100%; border-radius: 3px; background: var(--text-muted); transition: width .6s var(--ease); }
+.rc-bar.up { background: var(--better); }
+.rc-bar.down { background: var(--worse); }
+.rc-avg { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text-primary); opacity: .7; }
+.rc-hl { margin: 0 0 14px; padding-left: 18px; }
+.rc-hl li { margin: 5px 0; }
+.rc-hl li::marker { color: var(--signal); }
+.rc-tip { background: var(--slate-2); border-left: 3px solid var(--signal); padding: 10px 14px; border-radius: 0 8px 8px 0; font-size: 14px; line-height: 1.45; }
+.rc-tip .lbl { font-family: var(--cond); font-weight: 600; color: var(--signal); font-size: 13px; margin-bottom: 3px; }
+.rc-actions { display: flex; gap: 10px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+.rc-actions .sync-msg { margin: 0; }
+.rc-actions .sync-msg.show { max-height: 40px; }
+.btn.ghost { background: transparent; border: 1px solid var(--slate-3); }
+
+/* ---------------------------------------------------------------- Siegchance prüfen */
+.kpi-grid.g4 { grid-template-columns: repeat(4, 1fr); }
+.cal-row { display: grid; grid-template-columns: 96px 1fr 90px; gap: 12px; align-items: center; padding: 8px 0; }
+.cal-row .lbl { color: var(--text-secondary); font-size: 13px; }
+.cal-row .num { font-size: 12px; text-align: right; }
+.cal-bars { display: grid; gap: 4px; }
+.cal-bar { height: 18px; border-radius: 3px; position: relative; min-width: 2px; transition: width .6s var(--ease); }
+.cal-bar span { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-size: 12px; white-space: nowrap; color: var(--text-primary); }
+.cal-bar.pred { background: var(--slate-3); }
+.cal-bar.real { background: rgba(69, 214, 196, .55); }
+
+/* ---------------------------------------------------------------- RR-Verlauf */
+.rr-sum { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 14px; color: var(--text-secondary); margin: -4px 0 10px; }
+.rr-sum b { color: var(--text-primary); }
+.streak-band.w { fill: rgba(69, 214, 196, .07); }
+.streak-band.l { fill: rgba(255, 93, 115, .07); }
+
+/* ---------------------------------------------------------------- Wiederbegegnungen */
+.chip.seen.good { color: var(--better); border-color: rgba(91, 228, 155, .35); }
+.chip.seen.warn { color: var(--worse); border-color: rgba(255, 154, 92, .35); }
+
+/* ---------------------------------------------------------------- Overlay */
+body.overlay .topbar, body.overlay #subbar { display: none !important; }
+body.overlay #view { padding: 12px 14px; max-width: none; }
+body.overlay { font-size: 14px; }
+.ov-head { display: flex; align-items: baseline; gap: 10px; font-family: var(--display); font-size: 17px; margin-bottom: 6px; }
+.ov-pred { margin-left: auto; font-weight: 700; }
+.ov-bar { height: 4px; background: var(--enemy); border-radius: 2px; overflow: hidden; margin-bottom: 10px; }
+.ov-bar div { height: 100%; background: var(--ally); transition: width .5s var(--ease); }
+.ov-team { margin-bottom: 10px; }
+.ov-title { font-family: var(--cond); font-weight: 600; font-size: 12px; color: var(--text-muted); margin: 6px 0 4px; }
+.ov-team.ally .ov-title { color: var(--ally); }
+.ov-team.enemy .ov-title { color: var(--enemy); }
+.ov-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; }
+.ov-row.me { background: rgba(245, 211, 74, .08); }
+.ov-row .agent-ico { width: 26px; height: 26px; flex-shrink: 0; }
+.ov-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-row .stag { font-size: 11px; padding: 1px 6px; }
+.ov-rank { display: inline-flex; align-items: center; gap: 4px; min-width: 62px; justify-content: flex-end; }
+.ov-rank img { width: 24px; height: 24px; }
+.ov-rank .num { font-size: 12px; color: var(--text-secondary); width: 22px; text-align: right; }
+.ov-idle { display: grid; place-items: center; gap: 10px; color: var(--text-muted); padding: 60px 0; }
+@media (max-width: 900px) { .kpi-grid.g4 { grid-template-columns: repeat(2, 1fr); } }

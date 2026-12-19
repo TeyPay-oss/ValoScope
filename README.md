@@ -10,7 +10,7 @@ A Valorant stats tool as a desktop app: live match info, your own stats, death a
 
 ### Features
 
-Layout: **Live** · **Stats** (Overview, Matches, Teammates) · **Analysis** (Coach, Deaths, Utility) · gear icon for settings. Mode and match filters apply to Stats and Analysis.
+Layout: **Live** · **Stats** (Overview, Matches, Teammates) · **Analysis** (Coach, Deaths, Utility, Win chance) · overlay button · gear icon for settings. Mode and match filters apply to Stats and Analysis.
 
 **Live match** (agent select and in game)
 - Rank, RR, leaderboard position, peak rank with act, win rate in the current act
@@ -18,12 +18,22 @@ Layout: **Live** · **Stats** (Overview, Matches, Teammates) · **Analysis** (Co
 - Each player's last match with K/D/A, ACS, HS% and result
 - Parties colour-coded (your party and enemy parties)
 - Level, skin of the chosen weapon, average rank per team
-- "Seen 2×": players you've met before (as teammate or enemy)
-- Click a player: their last 5 matches with ADR and KAST, plus rank history across all acts
+- Players you've played with or against before, with your record: "6:2 as opponents" or "20× together"; the tooltip shows wins and losses with and against them and the last meeting
+- Click a player: their last 5 matches with ADR and KAST, plus rank history across all acts. "Copy as image" puts a player card on the clipboard.
+
+**Recap after the match**
+- When you're back in the menu, the Live page shows your last match: result, RR change, new rank, place in the lobby by ACS and the win chance before the match
+- K/D, ACS, ADR, HS% and KAST against your average of the last 20 matches in the same mode, highlights (MVP, aces, multi-kills, first kills) and one tip for the next match
+- "Copy as image" for sharing, e.g. in Discord
+
+**Overlay**
+- Small window that stays on top: map, win chance and both teams with rank, party and the most important scouting tag. Open it with the button next to the gear icon or in the settings.
+- Visible over the game when Valorant runs in "Windowed fullscreen"; in exclusive fullscreen Windows hides it
 
 **Win chance** (during the match)
 - Estimated win probability for your team vs. the enemy, built from average rank, momentum (wins in each player's last 5 matches, extra weight for losing streaks), act win rate and form from scouting (K/D vs. their lobbies)
 - Every factor is listed with its effect in percentage points, so you can see why. Deliberately conservative (20–80 %), because a single match has a lot of chance.
+- ValoScope saves the win chance of each match and later compares it with the result (Analysis → Win chance): how often the favourite won, whether e.g. "60 %" really means about 60 % wins, and which factors were right. Can be hidden in the settings.
 
 **Enemy and team scouting** (optional, enable in settings)
 - During a match, loads each enemy's recent matches (3–10, configurable) and compares them with all other players in those matches – roughly at their rank
@@ -67,7 +77,7 @@ Layout: **Live** · **Stats** (Overview, Matches, Teammates) · **Analysis** (Co
 
 **Your stats** (stored permanently in SQLite)
 - K/D, ACS, ADR, headshot %, KAST, first kills and deaths, multi-kills
-- RR history chart with rank tiers
+- RR history chart with rank tiers, for the current act or overall, with winning and losing streaks highlighted and the RR change, best point and longest streak above it
 - Breakdown by map and agent, streak of the last 20 matches
 - Win rate together with party members
 - Match list with full scoreboard and round history per match
@@ -110,6 +120,7 @@ Everything lives in `%APPDATA%\ValoScope\`: `valoscope.sqlite` (your matches, RR
 - **"No lockfile found"**: the Riot Client isn't running.
 - **Live table stays empty**: check `valoscope.log`. Riot sometimes changes fields after Valorant patches.
 - **Rate limit (429)**: set "Match details per player" to 0 or 1 in settings, or turn off enemy scouting.
+- **Reporting a bug**: Settings → "Copy diagnostics" copies version, status and the latest log lines without names, IDs and user paths. Paste it into your issue or message.
 
 ### Releasing a new version (maintainers)
 
@@ -132,7 +143,7 @@ Ein Valorant-Statistik-Tool als Desktop-App: Live-Infos zum Match, eigene Statis
 
 ### Was es kann
 
-Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler) · **Analyse** (Coach, Tode, Utility) · Zahnrad für Einstellungen. Modus- und Match-Filter gelten global für Statistik und Analyse.
+Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler) · **Analyse** (Coach, Tode, Utility, Siegchance) · Overlay-Knopf · Zahnrad für Einstellungen. Modus- und Match-Filter gelten global für Statistik und Analyse.
 
 **Live-Match** (Agentenauswahl und laufendes Spiel)
 - Rang, RR, Leaderboard-Platz, Peak-Rang mit Act, Winrate im aktuellen Act
@@ -140,12 +151,22 @@ Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler) · **Analyse
 - Letztes Match jedes Spielers mit K/D/A, ACS, HS% und Ergebnis
 - Partys farbig markiert (deine Party und Gegner-Partys)
 - Level, Skin der gewählten Waffe, Ø-Rang pro Team
-- „2× gesehen“: Spieler, die dir schon begegnet sind (Mitspieler oder Gegner)
-- Klick auf einen Spieler: die letzten 5 Matches mit ADR und KAST sowie der Rang-Verlauf über alle Acts
+- Spieler, mit oder gegen die du schon gespielt hast, mit deiner Bilanz: „6:2 als Gegner“ oder „20× zusammen“; der Tooltip zeigt Siege und Niederlagen mit und gegen sie und die letzte Begegnung
+- Klick auf einen Spieler: die letzten 5 Matches mit ADR und KAST sowie der Rang-Verlauf über alle Acts. „Als Bild kopieren“ legt eine Spielerkarte in die Zwischenablage.
+
+**Rückblick nach dem Match**
+- Zurück im Menü zeigt die Live-Seite dein letztes Match: Ergebnis, RR-Änderung, neuer Rang, Platz in der Lobby nach ACS und die Siegchance vor dem Match
+- K/D, ACS, ADR, HS% und KAST gegen deinen Schnitt der letzten 20 Matches im selben Modus, Highlights (MVP, Aces, Multi-Kills, First Kills) und ein Tipp fürs nächste Match
+- „Als Bild kopieren“ zum Teilen, z. B. in Discord
+
+**Overlay**
+- Kleines Fenster, das im Vordergrund bleibt: Map, Siegchance und beide Teams mit Rang, Party und der wichtigsten Scouting-Markierung. Öffnen über den Knopf neben dem Zahnrad oder in den Einstellungen.
+- Über dem Spiel sichtbar, wenn Valorant im Modus „Vollbild im Fenster“ läuft; im exklusiven Vollbild blendet Windows es aus
 
 **Siegchance** (im laufenden Match)
 - Geschätzte Siegwahrscheinlichkeit für dein Team gegen den Gegner aus Ø-Rang, Momentum (Siege in den letzten 5 Matches jedes Spielers, Niederlagenserien zählen extra), Siegquote im Act und Form aus dem Scouting (K/D im Vergleich zur eigenen Lobby)
 - Jeder Faktor steht mit seinem Einfluss in Prozentpunkten daneben. Bewusst zurückhaltend (20–80 %), weil ein einzelnes Match viel Zufall hat.
+- ValoScope speichert die Siegchance jedes Matches und vergleicht sie später mit dem Ergebnis (Analyse → Siegchance): wie oft der Favorit gewann, ob z. B. „60 %“ wirklich etwa 60 % Siege bedeutet und welche Faktoren richtig lagen. In den Einstellungen ausblendbar.
 
 **Gegner- und Team-Scouting** (optional, in den Einstellungen einschalten)
 - Lädt im laufenden Match die letzten Matches jedes Gegners (3–10, einstellbar) und vergleicht ihn mit allen anderen Spielern aus diesen Matches, also ungefähr auf seinem Rang
@@ -189,7 +210,7 @@ Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler) · **Analyse
 
 **Eigene Statistiken** (dauerhaft in SQLite gespeichert)
 - K/D, ACS, ADR, Headshot-%, KAST, First Kills und Deaths, Multi-Kills
-- RR-Verlauf als Diagramm mit Rang-Stufen
+- RR-Verlauf als Diagramm mit Rang-Stufen, für den aktuellen Act oder insgesamt, mit hervorgehobenen Sieges- und Niederlagenserien sowie RR-Änderung, bestem Stand und längster Serie darüber
 - Auswertung nach Map und nach Agent, Serie der letzten 20 Matches
 - Winrate zusammen mit Party-Mitgliedern
 - Match-Liste mit komplettem Scoreboard und Runden-Verlauf je Match
@@ -293,3 +314,4 @@ ValoScope isn't endorsed by Riot Games and doesn't reflect the views or opinions
 - **„Kein Lockfile gefunden“**: Der Riot Client läuft nicht.
 - **Live-Tabelle bleibt leer**: In `valoscope.log` nachsehen. Nach Valorant-Patches ändert Riot manchmal Felder.
 - **Rate-Limit (429)**: In den Einstellungen „Match-Details pro Spieler“ auf 0 oder 1 setzen oder das Gegner-Scouting ausschalten.
+- **Fehler melden**: Einstellungen → „Diagnose kopieren“ kopiert Version, Status und die letzten Log-Zeilen ohne Namen, IDs und Benutzerpfade. Einfach ins Issue oder in die Nachricht einfügen.

@@ -93,12 +93,41 @@ def main() -> None:
         updater.check_async()
 
     service = Service(client, content, DB(db_path), config, log, demo=args.demo)
+    service.log_path = log_path
+    if args.demo:  # in der Demo gleich die komplette Fake-Historie laden, bevor das Live-Match lädt
+        client.connect()
+        for older in (False, True, True):
+            service.sync_history(older=older)
     service.start()
-    if args.demo:  # in der Demo gleich die komplette Fake-Historie laden
-        import threading
-        threading.Timer(3, lambda: (service.sync_history(older=True), service.sync_history(older=True))).start()
+    overlay_state = {"win": None}
+
+    def toggle_overlay():
+        """Overlay-Fenster öffnen oder, wenn es offen ist, schließen. Gibt zurück, ob es jetzt offen ist."""
+        import webview
+        win = overlay_state["win"]
+        if win is not None:
+            try:
+                win.destroy()
+            except Exception:
+                pass
+            overlay_state["win"] = None
+            return False
+        win = webview.create_window("ValoScope Overlay", url + "?overlay=1", width=config.get("overlay_w", 460),
+                                    height=config.get("overlay_h", 560), on_top=True, min_size=(340, 300),
+                                    background_color="#121826")
+
+        def closed():
+            overlay_state["win"] = None
+        try:
+            win.events.closed += closed
+        except Exception:
+            pass
+        overlay_state["win"] = win
+        return True
+
     httpd = make_server(service, os.path.join(base_dir(), "web"), config, save_config, args.port, log,
-                        img_dir=os.path.join(ddir, "cache", "img"), updater=updater)
+                        img_dir=os.path.join(ddir, "cache", "img"), updater=updater,
+                        overlay=None if args.browser else lambda: toggle_overlay())
     url = f"http://127.0.0.1:{httpd.server_address[1]}/"
     log(f"ValoScope läuft auf {url}")
 
