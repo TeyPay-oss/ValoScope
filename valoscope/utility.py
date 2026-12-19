@@ -20,7 +20,7 @@ from statistics import median
 from .deaths import attacking_team
 from .i18n import nf, tr
 
-VERSION = 4  # bei Änderungen an der Extraktion hochzählen -> Cache wird neu aufgebaut
+VERSION = 5  # bei Änderungen an der Extraktion hochzählen -> Cache wird neu aufgebaut
 
 # Codename im Spiel -> Anzeigename (Rückfall, wenn valorant-api.com keinen assetPath liefert)
 CODENAMES = {
@@ -47,14 +47,14 @@ SKIP = ("SmokeManager", "Wall_Segment", "Reclaim_Orb", "TrajectoryWarning", "For
 PROJECTILE_OK = ("Flash", "Flare", "Divebomb", "PowerWave", "X_Rocket", "RedirectPull_", "FullBendPop",
                  "Projectile_Primary")
 RULES = [
-    ("trap", ("WallTrap", "BarbedWire", "Trap", "Turret", "Alarmbot", "RemoteBees", "Tripwire", "Camera")),
+    ("trap", ("WallTrap", "BarbedWire", "Trap", "Turret", "Alarmbot", "RemoteBees", "Tripwire")),
     ("ult", ("_X_", "RollyPolly")),
-    ("smoke", ("Smoke",)),
+    ("smoke", ("Smoke", "Cage")),        # Cypher-Cage blockt die Sicht wie ein Smoke
     ("wall", ("Wall",)),
     ("heal", ("Heal",)),
     ("flash", ("Flash", "Flare", "Nearsight", "Concuss", "Fissure", "FusionBlast", "PowerWave", "SeekerNade",
                "Blind", "RedirectPull", "PullBlast", "LevitateZone")),
-    ("recon", ("Sonar", "RevealDart", "Drone", "WolfHound", "Divebomb", "Recon")),
+    ("recon", ("Sonar", "RevealDart", "Drone", "WolfHound", "Divebomb", "Recon", "Camera")),
     ("slow", ("Slow",)),
     ("move", ("Teleport", "Dash", "RewindTime", "Clay_Q_", "Decoy", "SpeedStim")),
     ("damage", ("Molotov", "Explosive", "BeeSwarm", "ExplodeyPatch", "Decay", "Explosion", "Boomba",
@@ -63,7 +63,7 @@ RULES = [
 # Kategorien mit Wirkungsprüfung: (Zeitfenster s nach dem Einsatz, Radius in Einheiten); None = Standzeit
 RATED = {"flash": (4.0, 2500), "recon": (7.0, 2500), "damage": (6.0, 1200), "slow": (6.0, 1500),
          "trap": (None, 1500)}
-SMOKE_RADIUS = {"Sarge": 415, "Wraith": 410, "Iris": 400, "Mage": 450, "Smonk": 425, "Wushu": 335,
+SMOKE_RADIUS = {"Gumshoe": 375, "Sarge": 415, "Wraith": 410, "Iris": 400, "Mage": 450, "Smonk": 425, "Wushu": 335,
                 "Rift": 475, "Pandemic": 450}
 DEFAULT_RADIUS = 420
 

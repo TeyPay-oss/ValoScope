@@ -422,6 +422,7 @@ window.I18N = {
   "{c}: Wirkung": ["{c}: impact", "{c} : effet", "{c}: эффект"],
   "{u} von {n}": ["{u} of {n}", "{u} sur {n}", "{u} из {n}"],
   "{u} von {n} mit Kill deines Teams kurz danach, {p} pro Runde": ["{u} of {n} followed by a team kill, {p} per round", "{u} sur {n} suivis d'un kill de l'équipe, {p} par manche", "{u} из {n} с убийством команды вскоре, {p} за раунд"],
+  "Klick: ein- oder ausblenden, Shift-Klick: nur diese Art zeigen": ["Click: show or hide, Shift-click: show only this type", "Clic : afficher ou masquer, Maj+clic : n'afficher que ce type", "Клик: показать или скрыть, Shift+клик: показать только этот тип"],
 };
 var I18N = window.I18N;
 if (typeof module !== "undefined") module.exports = window.I18N;

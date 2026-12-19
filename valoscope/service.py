@@ -720,7 +720,7 @@ class Service:
         maps = []
         for map_id, evs in by_map.items():
             items = [dict(_slim(it), match=i) for i, ev in enumerate(evs) for it in ev["items"]
-                     if it["mine"] and it["cat"] in ("smoke", "wall", "flash", "recon", "damage", "slow", "trap")]
+                     if it["mine"] and it["cat"] not in ("move", "heal")]
             maps.append(dict(self._map_info(map_id), matches=len(evs), items=items))
         maps.sort(key=lambda m: -m["matches"])
         return {"maps": maps}

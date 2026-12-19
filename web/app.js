@@ -53,6 +53,7 @@ const S = {
   deathMatch: "", deathMap: null, deathMode: "deaths", deathChart: "dist",
   coachAgent: "", breakdown: "map",
   utilAgent: "", utilMatch: "", utilMap: null, utilRound: 0, utilEnemy: false, utilTimer: null,
+  utilHide: new Set(), utilKills: true,
 };
 const view = () => $("#view");
 const pageKey = () => (SECTIONS[S.section].subs ? S.sub[S.section] : S.section);
@@ -760,6 +761,7 @@ function bindDeaths(v) {
 // ================================================================== Analyse: Utility (Replays)
 const UCAT_COLOR = { smoke: "#b9c4e0", flash: "var(--signal)", recon: "var(--ally)", damage: "var(--enemy)", trap: "#b48cff" };
 const ucolor = (cat) => UCAT_COLOR[cat] || "#8592b0";
+const UCAT_ORDER = ["smoke", "wall", "flash", "recon", "damage", "slow", "trap", "ult", "other"];
 const VERDICT = {
   between: ["zwischen den Teams", "var(--better)"], own: ["zu nah am eigenen Team", "var(--worse)"],
   deep: ["tief beim Gegner", "var(--signal)"], nocontact: ["kein Gefecht", "#6b7794"],
@@ -806,10 +808,10 @@ function utilMap(m, items, kills, d) {
 }
 function utilLegend(withKills, hasSmokes = true) {
   const v = !hasSmokes ? "" : Object.entries(VERDICT).map(([k, [l, c]]) => `<span><i class="ring-c" style="border-color:${c}"></i>${t(l)}</span>`).join("");
-  const c = ["flash", "recon", "damage", "trap"].map((k) => `<span><i class="dia" style="background:${ucolor(k)}"></i>${esc(S.utilCats?.[k] || k)}</span>`).join("");
+  const c = "";  // Farben der Fähigkeiten stehen an den Filter-Chips über der Karte
   const k = withKills ? `<span><i style="background:var(--ally)"></i>${t("Gegner gestorben")}</span><span><i class="x"></i>${t("Mitspieler gestorben")}</span>` : "";
   const mate = `<span><i class="ring-c dash"></i>${t("Smoke eines Mitspielers")}</span>`;
-  return `<span class="legend u-leg">${v}${withKills && hasSmokes ? mate : ""}${c}<span><i class="dia" style="background:#8592b0"></i>${t("Sonstiges")}</span>${k}</span>`;
+  return `<span class="legend u-leg">${v}${withKills && hasSmokes ? mate : ""}${c}${k}</span>`;
 }
 function utilRoundStrip(d) {
   const mine = d.items.filter((i) => i.mine);
@@ -873,13 +875,13 @@ async function renderUtility() {
     const dt = d.detail;
     const rsel = `<div class="rpick">${[0, ...dt.rounds.map((r) => r.n)].map((n) => `<button data-r="${n}" class="${n === S.utilRound ? "active" : ""}">${n === 0 ? t("Alle") : n}</button>`).join("")}</div>`;
     mapCard = `<div class="card" data-a>${cardHead(t("Utility-Karte"), esc(dt.map.name), `<label class="switch-l"><input type="checkbox" id="u-enemy" ${S.utilEnemy ? "checked" : ""}><span>${t("Gegner-Utility")}</span></label>`)}
-      ${rsel}<div id="u-map-wrap"></div><div class="foot">${utilLegend(true, dt.items.some((i) => i.cat === "smoke"))}</div></div>`;
+      ${rsel}${utilFilterChips(UCAT_ORDER.filter((c) => dt.items.some((i) => i.cat === c && i.ally)), true)}<div id="u-map-wrap"></div><div class="foot">${utilLegend(true, dt.items.some((i) => i.cat === "smoke"))}</div></div>`;
     strip = `<div class="card mt" data-a>${cardHead(t("Runde für Runde"), t("deine Utility, Balken = Standzeit der Smokes"), `<span class="legend"><span><i class="fk"></i>${t("erster Kill der Runde")}</span></span>`)}${utilRoundStrip(dt)}</div>`;
   } else if (d.overview && d.overview.maps.length) {
     const maps = d.overview.maps;
     if (!maps.some((m) => m.id === S.utilMap)) S.utilMap = maps[0].id;
     mapCard = `<div class="card" data-a>${cardHead(t("Deine Utility auf der Karte"), t("alle Matches mit Replay"), `<label class="select"><span>${t("Map")}</span><select id="u-mapsel">${maps.map((m) => `<option value="${esc(m.id)}" ${m.id === S.utilMap ? "selected" : ""}>${esc(m.name)} (${m.matches})</option>`).join("")}</select></label>`)}
-      <div id="u-map-wrap"></div><div class="foot">${utilLegend(false, !!sm)}<span>${t("Wähle oben ein einzelnes Match für Kills und Runden.")}</span></div></div>`;
+      ${utilFilterChips(UCAT_ORDER.filter((c) => maps.some((m) => m.items.some((i) => i.cat === c))), false)}<div id="u-map-wrap"></div><div class="foot">${utilLegend(false, !!sm)}<span>${t("Wähle oben ein einzelnes Match für Kills und Runden.")}</span></div></div>`;
   }
   const imp = s.impact || {};
   const impCats = Object.keys(imp).sort((a, b) => imp[b].n - imp[a].n);
@@ -913,17 +915,23 @@ async function renderUtility() {
   bindUtility(v, d);
   finishRender();
 }
+function utilFilterChips(cats, withKills) {
+  const chips = cats.map((c) => `<button class="ufilter ${S.utilHide.has(c) ? "off" : ""}" data-cat="${c}" title="${t("Klick: ein- oder ausblenden, Shift-Klick: nur diese Art zeigen")}"><i style="background:${ucolor(c)}"></i>${esc(S.utilCats?.[c] || c)}</button>`).join("");
+  const k = withKills ? `<button class="ufilter ${S.utilKills ? "" : "off"}" data-cat="__kills"><i class="x-ico"></i>${t("Kills")}</button>` : "";
+  return `<div class="ufilters" id="u-filters">${chips}${k}</div>`;
+}
 function drawUtilMap(d) {
   const wrap = $("#u-map-wrap");
   if (!wrap) return;
+  const show = (i) => !S.utilHide.has(i.cat);
   if (d.detail) {
     const dt = d.detail, r = S.utilRound;
-    const items = dt.items.filter((i) => (i.ally || S.utilEnemy) && (!r || i.round === r - 1) && i.cat !== "move" && i.cat !== "heal");
-    const kills = dt.kills.filter((k) => !r || k.round === r - 1);
+    const items = dt.items.filter((i) => (i.ally || S.utilEnemy) && (!r || i.round === r - 1) && i.cat !== "move" && i.cat !== "heal" && show(i));
+    const kills = S.utilKills ? dt.kills.filter((k) => !r || k.round === r - 1) : [];
     wrap.innerHTML = utilMap(dt.map, items, r ? kills : [], dt);
   } else {
     const m = d.overview.maps.find((x) => x.id === S.utilMap);
-    wrap.innerHTML = utilMap(m, m.items.map((i) => ({ ...i, mine: true, ally: true })), [], { people: {} });
+    wrap.innerHTML = utilMap(m, m.items.filter(show).map((i) => ({ ...i, mine: true, ally: true })), [], { people: {} });
   }
   bindTips(wrap);
 }
@@ -934,6 +942,16 @@ function bindUtility(v, d) {
   $("#u-score", v)?.addEventListener("click", () => showMatch(S.utilMatch));
   $("#u-mapsel", v)?.addEventListener("change", (e) => { S.utilMap = e.target.value; drawUtilMap(d); });
   $("#u-enemy", v)?.addEventListener("change", (e) => { S.utilEnemy = e.target.checked; drawUtilMap(d); });
+  $$("#u-filters .ufilter", v).forEach((b) => b.addEventListener("click", (e) => {
+    const c = b.dataset.cat;
+    if (c === "__kills") S.utilKills = !S.utilKills;
+    else if (e.shiftKey || e.ctrlKey) {   // nur diese Art zeigen
+      const all = $$("#u-filters .ufilter", v).map((x) => x.dataset.cat).filter((x) => x !== "__kills");
+      S.utilHide = new Set(all.filter((x) => x !== c));
+    } else S.utilHide.has(c) ? S.utilHide.delete(c) : S.utilHide.add(c);
+    $$("#u-filters .ufilter", v).forEach((x) => x.classList.toggle("off", x.dataset.cat === "__kills" ? !S.utilKills : S.utilHide.has(x.dataset.cat)));
+    drawUtilMap(d);
+  }));
   const pickRound = (n) => {
     S.utilRound = n;
     $$(".rpick button", v).forEach((x) => x.classList.toggle("active", +x.dataset.r === n));
