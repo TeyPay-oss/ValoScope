@@ -225,6 +225,8 @@ table.data tr.me td { background: rgba(245, 211, 74, .06); }
 .hidden-name { color: var(--text-secondary); font-style: italic; }
 .party-dot { display: inline-block; width: 8px; height: 8px; margin-right: 7px; vertical-align: 1px; transform: rotate(45deg); }
 .rank { display: flex; align-items: center; gap: 9px; }
+/* Grundgröße für jedes Rang-Icon; einzelne Bereiche (Übersicht, Rückblick, Overlay) setzen eigene Größen */
+.rank-ico { width: 34px; height: 34px; object-fit: contain; flex-shrink: 0; }
 .rank img { width: 34px; height: 34px; object-fit: contain; }
 .rank-pill { width: 32px; height: 32px; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #121826; font-family: var(--display);
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); flex-shrink: 0; }
@@ -246,6 +248,7 @@ table.data tr.me td { background: rgba(245, 211, 74, .06); }
 .tug { width: 430px; }
 .tug .sides { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 10px; }
 .tug .side { display: flex; align-items: center; gap: 8px; }
+.tug .side img { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; }
 .tug .side.enemy { flex-direction: row-reverse; text-align: right; }
 .tug .lbl { font-size: 12px; color: var(--text-muted); }
 .tug .val { font-family: var(--display); font-weight: 600; font-size: 17px; }

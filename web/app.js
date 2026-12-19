@@ -116,7 +116,7 @@ function rankIcon(r, large = false) {
   const src = large ? r.icon_large || r.icon : r.icon;
   const pill = `<div class="${large ? "big-rank" : "rank-pill"}" style="background:${r.color}">${esc(rankShort(r))}</div>`;
   if (!src) return pill;
-  return `<img src="${esc(src)}" alt="${esc(r.name)}" onerror="this.outerHTML=this.dataset.fb" data-fb="${esc(pill)}">`;
+  return `<img class="rank-ico" src="${esc(src)}" alt="${esc(r.name)}" onerror="this.outerHTML=this.dataset.fb" data-fb="${esc(pill)}">`;
 }
 function rankBadge(r, extra = "") {
   if (!r) return `<span class="skel"></span>`;
