@@ -1110,8 +1110,33 @@ class Service:
                 "players": players, "rounds": rounds}
 
     # ================================================================ Status
+    def _resolve_me_name(self) -> str | None:
+        """Eigener Riot-Name für die Begrüßung: einmal im Hintergrund holen, dann merken."""
+        puuid = self.client.puuid
+        if not puuid:
+            return None
+        cached = getattr(self, "_me_name", None)
+        if cached and cached[0] == puuid:
+            return cached[1]
+        if getattr(self, "_me_name_busy", False) or time.time() - getattr(self, "_me_name_try", 0) < 10:
+            return None
+        self._me_name_busy, self._me_name_try = True, time.time()
+
+        def run():
+            try:
+                name = (self.client.names([puuid]) or {}).get(puuid)
+                if name and name != "#":
+                    self._me_name = (puuid, name)
+            except Exception:
+                pass
+            finally:
+                self._me_name_busy = False
+        threading.Thread(target=run, daemon=True, name="me-name").start()
+        return None
+
     def status(self) -> dict:
         return {"state": self.state, "message": tr(self.lang, self.status_msg), "demo": self.demo,
+                "me_name": self._resolve_me_name(),
                 "puuid": self.client.puuid, "live_version": self.live_version,
                 "sync": self.sync_info, "act": self.content.act_label(self.content.current_act)}
 

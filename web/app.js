@@ -247,6 +247,45 @@ $("#f-limit").addEventListener("change", (e) => { S.limit = +e.target.value; S.s
 $("#f-sync").addEventListener("click", () => { $("#f-sync").classList.add("spin"); S.syncing = true; post("sync").then(pollStatus); });
 
 // ================================================================== Status-Polling
+// ================================================================== Startanimation
+// Läuft, während im Hintergrund Status und erste Seite geladen werden; Klick überspringt.
+function runSplash() {
+  const el = $("#splash"), t0 = Date.now();
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let loaded = false, greeted = false, done = false;
+  const greet = (name) => {
+    if (greeted) return; greeted = true;
+    const [n, tag] = (name || "").split("#");
+    $("#splash-greet").textContent = name ? t("Willkommen zurück,") + " " : t("Willkommen");
+    $("#splash-name").textContent = n || "";
+    $("#splash-tag").textContent = tag ? "#" + tag : "";
+    $(".splash-hello").classList.add("show");
+  };
+  const finish = () => {
+    if (done) return; done = true;
+    el.classList.add("ready");
+    setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 700); }, reduced ? 150 : 650);
+  };
+  el.addEventListener("click", () => { greet(S.status && S.status.me_name); finish(); });
+  $("#splash-step").textContent = t("Verbinde mit dem Riot Client …");
+  const tick = async () => {
+    if (done) return;
+    const st = S.status;
+    const el2 = Date.now() - t0;
+    if (st) {
+      $("#splash-step").textContent = st.state === "OFFLINE" && !st.demo ? st.message : loaded ? t("Bereit") : t("Lade Daten …");
+      // Begrüßung, sobald der Name da ist – ohne Riot Client oder nach 3 s ohne Namen
+      if (st.me_name || (st.state === "OFFLINE" && !st.demo) || el2 > 3000) greet(st.me_name);
+    }
+    if (greeted && loaded && el2 > (reduced ? 300 : 2200)) return finish();
+    if (el2 > 8000) { greet(st && st.me_name); return finish(); }   // nie länger als 8 s
+    if (st && !st.me_name && el2 < 3000) { try { S.status = await api("status"); } catch (e) { /* weiter warten */ } }
+    setTimeout(tick, 250);
+  };
+  setTimeout(tick, reduced ? 0 : 900);
+  return { loaded: () => { loaded = true; } };
+}
+
 async function pollStatus() {
   try {
     const st = await api("status");
@@ -1220,9 +1259,11 @@ document.fonts?.ready.then(() => { moveInk(); movePill(); });
   try { LANG = (await api("config")).ui_language || "de"; } catch (e) { /* Standard: Deutsch */ }
   document.body.classList.toggle("lang-ru", LANG === "ru");
   applyStaticTexts();
+  const splash = runSplash();
   await pollStatus();
   go("live");
   setInterval(pollStatus, 2000);
+  splash.loaded();
   // Backend prüft kurz nach dem Start auf GitHub: so lange nachfragen, bis das Ergebnis da ist
   (async () => {
     for (let i = 0; i < 40; i++) {

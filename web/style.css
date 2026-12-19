@@ -596,3 +596,34 @@ svg.umap .u-wire:hover line:not(.hit) { stroke-width: .9; opacity: 1; }
 .pf-row { display: contents; }
 .pf-row > span:last-child { text-align: right; min-width: 52px; }
 .party-dot.guess { box-shadow: 0 0 0 2px var(--ink), 0 0 0 3px currentColor; opacity: .85; }
+
+/* ---------------------------------------------------------------- Startanimation */
+.splash { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center;
+  background: radial-gradient(ellipse at 50% 42%, var(--slate-2) 0%, var(--ink) 62%);
+  transition: opacity .55s var(--ease), visibility 0s linear .55s; cursor: pointer; }
+.splash.out { opacity: 0; visibility: hidden; pointer-events: none; }
+.splash.out .splash-inner { transform: scale(1.04); }
+.splash-inner { display: grid; justify-items: center; gap: 14px; transition: transform .55s var(--ease); }
+.splash-scope { width: 112px; height: 112px; fill: none; stroke: var(--signal); stroke-width: 3; stroke-linecap: round; overflow: visible; }
+.splash-scope .ring { stroke-dasharray: 252; stroke-dashoffset: 252; animation: sp-draw .9s var(--ease) .1s forwards; }
+.splash-scope .ring2 { stroke: var(--text-muted); stroke-width: 1; opacity: 0; stroke-dasharray: 4 10; transform-origin: 60px 60px; animation: sp-fade .4s ease .7s forwards, sp-spin 14s linear .7s infinite; }
+.splash-scope .ticks { stroke-dasharray: 22; stroke-dashoffset: 22; animation: sp-draw .45s var(--ease) .55s forwards; }
+.splash-scope .dot { fill: var(--signal); stroke: none; transform-origin: 60px 60px; transform: scale(0); animation: sp-pop .35s cubic-bezier(.3,1.6,.5,1) .95s forwards, sp-pulse 1.8s ease-in-out 1.4s infinite; }
+.splash-brand { font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .32em; color: var(--text-muted); padding-left: .32em; opacity: 0; animation: sp-fade .5s ease .9s forwards; }
+.splash-hello { font-family: var(--display); font-weight: 600; font-size: 30px; color: var(--text-primary); min-height: 40px; text-align: center; opacity: 0; transform: translateY(8px); transition: opacity .5s var(--ease), transform .5s var(--ease); }
+.splash-hello.show { opacity: 1; transform: none; }
+.splash-name { color: var(--signal); }
+.splash-tag { color: var(--text-muted); font-size: 20px; margin-left: 4px; }
+.splash-load { display: grid; justify-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--text-secondary); min-height: 34px; opacity: 0; animation: sp-fade .4s ease 1.1s forwards; }
+.splash-load .bar { width: 180px; height: 2px; background: var(--slate-3); overflow: hidden; border-radius: 2px; }
+.splash-load .bar i { display: block; width: 40%; height: 100%; background: var(--signal); animation: sp-scan 1.2s ease-in-out infinite; }
+.splash.ready .splash-load .bar i { width: 100%; animation: none; transform: none; transition: width .3s; }
+@keyframes sp-draw { to { stroke-dashoffset: 0; } }
+@keyframes sp-fade { to { opacity: 1; } }
+@keyframes sp-spin { to { transform: rotate(360deg); } }
+@keyframes sp-pop { to { transform: scale(1); } }
+@keyframes sp-pulse { 50% { transform: scale(1.35); } }
+@keyframes sp-scan { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) {
+  .splash-scope *, .splash-brand, .splash-load, .splash-load .bar i { animation: none !important; opacity: 1 !important; stroke-dashoffset: 0 !important; transform: none !important; }
+}

@@ -8,6 +8,19 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="splash" class="splash" aria-live="polite">
+  <div class="splash-inner">
+    <svg class="splash-scope" viewBox="0 0 120 120" aria-hidden="true">
+      <circle class="ring" cx="60" cy="60" r="40"/>
+      <circle class="ring2" cx="60" cy="60" r="52"/>
+      <path class="ticks" d="M60 4v22M60 94v22M4 60h22M94 60h22"/>
+      <circle class="dot" cx="60" cy="60" r="5"/>
+    </svg>
+    <div class="splash-brand">ValoScope</div>
+    <div class="splash-hello"><span id="splash-greet"></span><span id="splash-name" class="splash-name"></span><span id="splash-tag" class="splash-tag"></span></div>
+    <div class="splash-load"><span class="bar"><i></i></span><span id="splash-step"></span></div>
+  </div>
+</div>
 <header class="topbar">
   <div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg>ValoScope</div>
   <nav class="nav" id="nav">
