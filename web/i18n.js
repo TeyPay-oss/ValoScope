@@ -34,7 +34,7 @@ window.I18N = {
   "Diese 20 Matches waren schon gespeichert. Klick erneut für die nächsten 20.": ["These 20 matches were already saved. Click again for the next 20.", "Ces 20 matchs étaient déjà enregistrés. Clique à nouveau pour les 20 suivants.", "Эти 20 матчей уже сохранены. Нажми ещё раз для следующих 20."],
   "Alles aktuell, keine neuen Matches.": ["Up to date, no new matches.", "À jour, aucun nouveau match.", "Всё актуально, новых матчей нет."],
   "Siegchance anzeigen": ["Show win chance", "Afficher la chance de victoire", "Показывать шанс победы"],
-  "Zeigt im laufenden Match die geschätzte Siegchance deines Teams. Sie ist eine grobe Schätzung aus Rang, Form und Party.": ["Shows your team's estimated win chance during a match. It's a rough estimate from rank, form and party.", "Affiche la chance de victoire estimée de ton équipe pendant le match. C'est une estimation grossière basée sur le rang, la forme et le groupe.", "Показывает примерный шанс победы твоей команды во время матча. Это грубая оценка по рангу, форме и пати."],
+  "Zeigt im laufenden Match die geschätzte Siegchance deines Teams. Sie ist eine grobe Schätzung aus Rang, Momentum und Form.": ["Shows your team's estimated win chance during a match. It's a rough estimate from rank, momentum and form.", "Affiche la chance de victoire estimée de ton équipe pendant le match. C'est une estimation grossière basée sur le rang, la dynamique et la forme.", "Показывает примерный шанс победы твоей команды во время матча. Это грубая оценка по рангу, моментуму и форме."],
   "Backend nicht erreichbar": ["Backend not reachable", "Backend injoignable", "Бэкенд недоступен"],
   "besser": ["better", "mieux", "лучше"],
   "schlechter": ["worse", "moins bien", "хуже"],

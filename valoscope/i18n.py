@@ -295,7 +295,6 @@ TR: dict[str, dict[str, str]] = {
     'Schadens-Utility sitzt': {'en': 'Damage utility lands', 'fr': 'Utilitaires de dégâts efficaces', 'ru': 'Урон от утилиты работает'},
     # ------------------------------------------------------------------ Team-Scouting & Siegchance
     'Form (K/D zur Lobby)': {'en': 'Form (K/D vs. lobby)', 'fr': 'Forme (K/D vs lobby)', 'ru': 'Форма (K/D к лобби)'},
-    'Größte Party': {'en': 'Largest party', 'fr': 'Plus grand groupe', 'ru': 'Крупнейшая пати'},
     'Mehrere Mitspieler verlieren Nahkämpfe: enge Ecken lieber mit Utility nehmen.': {'en': 'Several teammates lose close fights: take tight corners with utility.', 'fr': 'Plusieurs coéquipiers perdent les combats rapprochés : prenez les angles serrés avec des utilitaires.', 'ru': 'Несколько тиммейтов проигрывают ближний бой: тесные углы лучше брать с утилитой.'},
     'Mehrere späte Spieler im Team: einen Lurker einplanen und Infos weitergeben.': {'en': 'Several late players on your team: plan a lurker and share info.', 'fr': "Plusieurs joueurs tardifs dans l'équipe : prévoyez un lurker et partagez les infos.", 'ru': 'Несколько поздних игроков в команде: запланируйте луркера и передавайте инфо.'},
     'Momentum: Siege in den letzten 5 Matches': {'en': 'Momentum: wins in the last 5 matches', 'fr': 'Dynamique : victoires sur les 5 derniers matchs', 'ru': 'Импульс: победы в последних 5 матчах'},

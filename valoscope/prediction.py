@@ -103,14 +103,7 @@ def predict(players: list[dict], lang: str = "de", tier_name=None) -> dict | Non
     pe, npe = _mean(_perf(p) for p in enemies)
     if npa >= 2 and npe >= 2:
         total += add("perf", T("Form (K/D zur Lobby)"), pa, pe, 1.5, lambda v: f"{math.exp(v):.2f}×")
-    # 5. Eingespielte Party
-    def stack(team):
-        sizes = {}
-        for p in team:
-            if p.get("party") is not None:
-                sizes[p["party"]] = sizes.get(p["party"], 0) + 1
-        return max(sizes.values()) if sizes else 1
-    total += add("party", T("Größte Party"), stack(allies), stack(enemies), 0.3, lambda v: str(int(v)))
+    # Partygröße bewusst nicht: Riot paart volle 5er-Stacks nur gegeneinander, das gleicht sich aus.
 
     prob = 1 / (1 + math.exp(-K * total))
     prob = max(P_MIN, min(P_MAX, prob))

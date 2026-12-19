@@ -22,7 +22,7 @@ Layout: **Live** · **Stats** (Overview, Matches, Teammates) · **Analysis** (Co
 - Click a player: their last 5 matches with ADR and KAST, plus rank history across all acts
 
 **Win chance** (during the match)
-- Estimated win probability for your team vs. the enemy, built from average rank, momentum (wins in each player's last 5 matches, extra weight for losing streaks), act win rate, form from scouting (K/D vs. their lobbies) and party size
+- Estimated win probability for your team vs. the enemy, built from average rank, momentum (wins in each player's last 5 matches, extra weight for losing streaks), act win rate and form from scouting (K/D vs. their lobbies)
 - Every factor is listed with its effect in percentage points, so you can see why. Deliberately conservative (20–80 %), because a single match has a lot of chance.
 
 **Enemy and team scouting** (optional, enable in settings)
@@ -144,7 +144,7 @@ Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler) · **Analyse
 - Klick auf einen Spieler: die letzten 5 Matches mit ADR und KAST sowie der Rang-Verlauf über alle Acts
 
 **Siegchance** (im laufenden Match)
-- Geschätzte Siegwahrscheinlichkeit für dein Team gegen den Gegner aus Ø-Rang, Momentum (Siege in den letzten 5 Matches jedes Spielers, Niederlagenserien zählen extra), Siegquote im Act, Form aus dem Scouting (K/D im Vergleich zur eigenen Lobby) und Partygröße
+- Geschätzte Siegwahrscheinlichkeit für dein Team gegen den Gegner aus Ø-Rang, Momentum (Siege in den letzten 5 Matches jedes Spielers, Niederlagenserien zählen extra), Siegquote im Act und Form aus dem Scouting (K/D im Vergleich zur eigenen Lobby)
 - Jeder Faktor steht mit seinem Einfluss in Prozentpunkten daneben. Bewusst zurückhaltend (20–80 %), weil ein einzelnes Match viel Zufall hat.
 
 **Gegner- und Team-Scouting** (optional, in den Einstellungen einschalten)

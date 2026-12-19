@@ -1119,7 +1119,7 @@ async function renderSettings() {
         <select data-k="skin_weapon">${["Vandal", "Phantom", "Operator", "Sheriff", "Ghost", "Spectre", "Classic", "Melee"].map((w) => `<option ${w === c.skin_weapon ? "selected" : ""}>${w}</option>`).join("")}</select></div>
       <div class="setting"><div><div>${t("Form der Spieler laden")}</div><div class="desc">${t("RR-Verlauf und letztes Match jedes Spielers. Das braucht mehr Anfragen an Riot.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="live_form" ${c.live_form ? "checked" : ""}><span></span></label></div>
-      <div class="setting"><div><div>${t("Siegchance anzeigen")}</div><div class="desc">${t("Zeigt im laufenden Match die geschätzte Siegchance deines Teams. Sie ist eine grobe Schätzung aus Rang, Form und Party.")}</div></div>
+      <div class="setting"><div><div>${t("Siegchance anzeigen")}</div><div class="desc">${t("Zeigt im laufenden Match die geschätzte Siegchance deines Teams. Sie ist eine grobe Schätzung aus Rang, Momentum und Form.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="show_prediction" ${c.show_prediction !== false ? "checked" : ""}><span></span></label></div>
       <div class="setting"><div><div>${t("Gegner-Scouting")}</div><div class="desc">${t("Lädt im laufenden Match die letzten Matches jedes Gegners und zeigt Stärken und Schwächen. Braucht etwa eine Minute und viele Anfragen an Riot. Spieler im Streamer-Modus werden nicht analysiert.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="scout_enemies" ${c.scout_enemies ? "checked" : ""}><span></span></label></div>
