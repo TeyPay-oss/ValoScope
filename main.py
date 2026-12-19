@@ -30,6 +30,7 @@ DEFAULT_CONFIG = {
     "replay_folder": "",          # leer = %LOCALAPPDATA%\\VALORANT\\Saved\\Demos
     "ui_language": "de",          # de, en, fr, ru – Oberfläche, Hinweise und Agenten-/Map-Namen
     "scout_enemies": False,       # Gegner-Scouting im Live-Match (lädt die letzten Matches der Gegner)
+    "show_prediction": True,      # Siegchance im Live-Match anzeigen
     "scout_team": False,          # auch das eigene Team scouten (startet schon in der Agentenauswahl)
     "scout_matches": 6,           # wie viele Matches pro Gegner (3–10)
     "update_check": True,         # beim Start auf GitHub nach einer neuen Version suchen

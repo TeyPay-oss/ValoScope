@@ -552,13 +552,15 @@ class Service:
 
     def sync_history(self, older: bool = False) -> None:
         if not self.client.connected:
+            self.sync_info.update(last=now_ms(), new=0, found=0, older=older, error="offline")
             return
-        self.sync_info["running"] = True
-        new = 0
+        self.sync_info.update(running=True, older=older, error=None)
+        new = found = 0
         try:
             me = self.client.puuid
             start = self.sync_info["history_offset"] if older else 0
             hist = (self.client.match_history(me, start, start + 20) or {}).get("History", [])
+            found = len(hist)
             for h in hist:
                 if not self.db.has_match(h["MatchID"]):
                     md = self.client.match_details(h["MatchID"])
@@ -572,11 +574,12 @@ class Service:
             upd = (self.client.competitive_updates(me, start, start + 20) or {}).get("Matches", [])
             self.db.save_rr(me, upd)
         except RiotNotRunning:
-            pass
+            self.sync_info["error"] = "offline"
         except Exception:
+            self.sync_info["error"] = "failed"
             self.log("Fehler beim Sync:\n" + traceback.format_exc())
         finally:
-            self.sync_info.update(running=False, last=now_ms(), new=new)
+            self.sync_info.update(running=False, last=now_ms(), new=new, found=found)
             self.log(f"History-Sync fertig: {new} neue Matches")
 
     # ================================================================ Statistiken

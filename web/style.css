@@ -627,3 +627,13 @@ svg.umap .u-wire:hover line:not(.hit) { stroke-width: .9; opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   .splash-scope *, .splash-brand, .splash-load, .splash-load .bar i { animation: none !important; opacity: 1 !important; stroke-dashoffset: 0 !important; transform: none !important; }
 }
+
+/* ---------------------------------------------------------------- Sync-Rückmeldung */
+.btn.busy { opacity: .85; cursor: progress; display: inline-flex; align-items: center; gap: 8px; }
+.spin-dot { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: sp-spin .7s linear infinite; }
+.sync-msg { font-size: 13px; margin-top: 4px; max-height: 0; opacity: 0; overflow: hidden; transition: opacity .3s var(--ease), max-height .3s var(--ease); }
+.sync-msg.show { max-height: 40px; opacity: 1; }
+.sync-msg.ok { color: var(--better); }
+.sync-msg.info { color: var(--text-secondary); }
+.sync-msg.warn { color: var(--worse); }
+@media (prefers-reduced-motion: reduce) { .spin-dot { animation: none; border-right-color: currentColor; } }

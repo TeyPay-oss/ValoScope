@@ -357,7 +357,7 @@ async function renderLive() {
         <div class="meta"><span>${t("Modus")} <b>${esc(d.queue)}</b></span>${d.server ? `<span>${t("Server")} <b>${esc(d.server)}</b></span>` : ""}${d.act ? `<span>${t("Act")} <b>${esc(d.act)}</b></span>` : ""}</div></div>
       ${tug}
     </div>
-    ${predictionCard(d.prediction)}
+    ${S.config?.show_prediction === false ? "" : predictionCard(d.prediction)}
     ${scoutCard(d, allies, "ally")}${teamTable(t("Dein Team"), allies, "ally", d.state, lobby)}
     ${enemies.length ? scoutCard(d, enemies) + teamTable(t("Gegner"), enemies, "enemy", d.state, lobby) : ""}
     <div class="foot" data-a><span>${t("Klicke auf einen Spieler für Details. Spieler im Streamer-Modus bleiben anonym.")}</span>${legend(t("der Lobby-Schnitt"))}</div>`;
@@ -1105,6 +1105,7 @@ function updateMsg(u) {
 }
 async function renderSettings() {
   const c = await api("config");
+  S.config = c;
   const u = (await checkUpdate()) || { current: "?", configured: false };
   const st = S.status || {};
   view().innerHTML = `<div class="settings">
@@ -1118,6 +1119,8 @@ async function renderSettings() {
         <select data-k="skin_weapon">${["Vandal", "Phantom", "Operator", "Sheriff", "Ghost", "Spectre", "Classic", "Melee"].map((w) => `<option ${w === c.skin_weapon ? "selected" : ""}>${w}</option>`).join("")}</select></div>
       <div class="setting"><div><div>${t("Form der Spieler laden")}</div><div class="desc">${t("RR-Verlauf und letztes Match jedes Spielers. Das braucht mehr Anfragen an Riot.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="live_form" ${c.live_form ? "checked" : ""}><span></span></label></div>
+      <div class="setting"><div><div>${t("Siegchance anzeigen")}</div><div class="desc">${t("Zeigt im laufenden Match die geschätzte Siegchance deines Teams. Sie ist eine grobe Schätzung aus Rang, Form und Party.")}</div></div>
+        <label class="switch"><input type="checkbox" data-k="show_prediction" ${c.show_prediction !== false ? "checked" : ""}><span></span></label></div>
       <div class="setting"><div><div>${t("Gegner-Scouting")}</div><div class="desc">${t("Lädt im laufenden Match die letzten Matches jedes Gegners und zeigt Stärken und Schwächen. Braucht etwa eine Minute und viele Anfragen an Riot. Spieler im Streamer-Modus werden nicht analysiert.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="scout_enemies" ${c.scout_enemies ? "checked" : ""}><span></span></label></div>
       <div class="setting"><div><div>${t("Eigenes Team scouten")}</div><div class="desc">${t("Analysiert auch deine Mitspieler, schon in der Agentenauswahl: Stärken, auf die ihr setzen könnt, und Schwachstellen, die ihr abdecken solltet.")}</div></div>
@@ -1128,8 +1131,8 @@ async function renderSettings() {
         <input type="number" min="0" max="5" data-k="live_form_matches" value="${c.live_form_matches}" style="width:70px"></div>
     </div>
     <div class="card" data-a>${cardHead(t("Daten"))}
-      <div class="setting"><div><div>${t("Match-History synchronisieren")}</div><div class="desc">${t("Lädt deine letzten 20 Matches. Das passiert auch automatisch nach jedem Match.")}</div></div><button class="btn" id="s-sync">${t("Jetzt synchronisieren")}</button></div>
-      <div class="setting"><div><div>${t("Ältere Matches nachladen")}</div><div class="desc">${t("Lädt je Klick 20 weitere. Riot liefert nur eine begrenzte Historie.")}</div></div><button class="btn" id="s-older">${t("20 ältere laden")}</button></div>
+      <div class="setting"><div><div>${t("Match-History synchronisieren")}</div><div class="desc">${t("Lädt deine letzten 20 Matches. Das passiert auch automatisch nach jedem Match.")}</div><div class="sync-msg" id="s-sync-msg"></div></div><button class="btn" id="s-sync">${t("Jetzt synchronisieren")}</button></div>
+      <div class="setting"><div><div>${t("Ältere Matches nachladen")}</div><div class="desc">${t("Lädt je Klick 20 weitere. Riot liefert nur eine begrenzte Historie.")}</div><div class="sync-msg" id="s-older-msg"></div></div><button class="btn" id="s-older">${t("20 ältere laden")}</button></div>
       <div class="setting"><div><div>${t("Replay-Ordner")}</div><div class="desc">${t("Für die Utility-Analyse. Leer lassen für den Standardordner von Valorant (…\\VALORANT\\Saved\\Demos).")}</div></div>
         <input type="text" data-k="replay_folder" value="${esc(c.replay_folder || "")}" placeholder="${t("Standardordner")}" style="width:260px"></div>
       <div class="setting"><div><div>${t("Status")}</div><div class="desc">${esc(st.message || "")}${st.act ? `, ${t("aktueller Act: {act}", { act: esc(st.act) })}` : ""}</div></div></div>
@@ -1147,9 +1150,10 @@ async function renderSettings() {
   $$("[data-k]").forEach((inp) => inp.addEventListener("change", async () => {
     const val = inp.type === "checkbox" ? inp.checked : inp.type === "number" ? +inp.value : inp.value;
     await post("config", { [inp.dataset.k]: val });
+    if (S.config) S.config[inp.dataset.k] = val;
     if (inp.dataset.k === "ui_language") setLanguage(val);
   }));
-  $("#s-sync").addEventListener("click", () => { S.syncing = true; post("sync").then(pollStatus); });
+  $("#s-sync").addEventListener("click", (e) => runSync(e.currentTarget, false, $("#s-sync-msg")));
   const bindShow = () => $("#s-upd-show")?.addEventListener("click", (e) => { e.preventDefault(); showUpdate(); });
   bindShow();
   $("#s-upd").addEventListener("click", async (e) => {
@@ -1158,9 +1162,36 @@ async function renderSettings() {
     e.target.disabled = false;
     if (nu) { $("#s-upd-msg").innerHTML = updateMsg(nu); bindShow(); }
   });
-  $("#s-older").addEventListener("click", () => { S.syncing = true; post("sync", { older: true }).then(pollStatus); });
+  $("#s-older").addEventListener("click", (e) => runSync(e.currentTarget, true, $("#s-older-msg")));
   finishRender();
 }
+// Sync aus den Einstellungen: Knopf zeigt Fortschritt, danach eine Rückmeldung mit dem Ergebnis
+async function runSync(btn, older, msg) {
+  if (btn.disabled) return;
+  const label = btn.innerHTML, before = S.status?.sync?.last;
+  btn.disabled = true; btn.classList.add("busy");
+  btn.innerHTML = `<span class="spin-dot"></span>${t("Lädt …")}`;
+  msg.className = "sync-msg"; msg.textContent = "";
+  S.syncing = true;
+  try { await post("sync", older ? { older: true } : {}); } catch (e) { /* unten als Fehler gemeldet */ }
+  let s = null;
+  for (let i = 0; i < 240; i++) {            // höchstens 2 Minuten warten
+    await sleep(500);
+    try { s = (await api("status")).sync; } catch (e) { s = null; }
+    if (s && !s.running && s.last !== before) break;
+  }
+  await pollStatus();
+  btn.disabled = false; btn.classList.remove("busy"); btn.innerHTML = label;
+  let text, cls = "ok";
+  if (!s || s.running) { text = t("Dauert länger als erwartet, läuft im Hintergrund weiter."); cls = "warn"; }
+  else if (s.error === "offline") { text = t("Riot Client nicht verbunden. Starte Valorant und versuche es erneut."); cls = "warn"; }
+  else if (s.error) { text = t("Laden fehlgeschlagen. Details stehen im Log."); cls = "warn"; }
+  else if (s.new > 0) text = t("{n} neue Matches geladen.", { n: s.new });
+  else if (older && !s.found) { text = t("Keine älteren Matches mehr: Riot liefert keine weitere Historie."); cls = "info"; }
+  else text = older ? t("Diese 20 Matches waren schon gespeichert. Klick erneut für die nächsten 20.") : t("Alles aktuell, keine neuen Matches.");
+  msg.className = "sync-msg show " + cls; msg.textContent = text;
+}
+
 async function setLanguage(lang) {
   LANG = lang;
   document.body.classList.toggle("lang-ru", lang === "ru");
@@ -1256,7 +1287,7 @@ addEventListener("resize", () => {
 });
 document.fonts?.ready.then(() => { moveInk(); movePill(); });
 (async () => {
-  try { LANG = (await api("config")).ui_language || "de"; } catch (e) { /* Standard: Deutsch */ }
+  try { S.config = await api("config"); LANG = S.config.ui_language || "de"; } catch (e) { /* Standard: Deutsch */ }
   document.body.classList.toggle("lang-ru", LANG === "ru");
   applyStaticTexts();
   const splash = runSplash();
