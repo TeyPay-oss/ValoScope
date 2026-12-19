@@ -595,3 +595,4 @@ svg.umap .u-wire:hover line:not(.hit) { stroke-width: .9; opacity: 1; }
 .pf { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 18px; margin-top: 12px; font-size: 13px; }
 .pf-row { display: contents; }
 .pf-row > span:last-child { text-align: right; min-width: 52px; }
+.party-dot.guess { box-shadow: 0 0 0 2px var(--ink), 0 0 0 3px currentColor; opacity: .85; }

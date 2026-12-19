@@ -436,6 +436,7 @@ window.I18N = {
   "Team-Scouting": ["Team scouting", "Analyse de l'équipe", "Разведка команды"],
   "Wenig Daten (ungewertete oder unbekannte Spieler) – die Schätzung ist unsicher.": ["Little data (unranked or unknown players) – the estimate is uncertain.", "Peu de données (joueurs non classés ou inconnus) – l'estimation est incertaine.", "Мало данных (игроки без ранга или неизвестные) – оценка неточная."],
   "{n} Mitspieler im Streamer-Modus werden nicht analysiert.": ["{n} teammates in streamer mode are not analysed.", "{n} coéquipiers en mode streamer ne sont pas analysés.", "Тиммейты в режиме стримера ({n}) не анализируются."],
+  "abgeleitet: haben ihr letztes Match zusammen in einer Party gespielt": ["inferred: played their last match together in a party", "déduit : ont joué leur dernier match ensemble en groupe", "предположительно: играли последний матч вместе в пати"],
 };
 var I18N = window.I18N;
 if (typeof module !== "undefined") module.exports = window.I18N;

@@ -280,6 +280,9 @@ class Service:
                     self._set_player(key, p["puuid"], form=self._form(p["puuid"]))
                 self._set_player(key, p["puuid"], loading=False)
 
+            # Partys, die der Client nicht zeigt, aus dem letzten gemeinsamen Match ableiten
+            if key[0] == "INGAME":
+                self._infer_parties(key, players)
             self._update_prediction(key)
             # Scouting (Einstellungen): eigenes Team schon in der Agentenauswahl, Gegner erst im Spiel
             sides = self._scout_sides(key)
@@ -291,6 +294,64 @@ class Service:
             self.log("Fehler beim Laden der Spielerdaten:\n" + traceback.format_exc())
 
     # ---------------------------------------------------------------- Scouting
+    def _infer_parties(self, key, players: list[dict]) -> None:
+        """Partys über das letzte Match ableiten.
+
+        Presence-Daten (wie bei VRY) zeigen Partys nur für Spieler, deren Status der eigene Client sieht.
+        Riot speichert aber in jedem Match die Party-ID jedes Spielers: Haben mehrere Spieler ihr letztes Match
+        vor Kurzem gemeinsam in derselben Party gespielt, sind sie sehr wahrscheinlich wieder zusammen.
+        Spieler im Streamer-Modus bleiben außen vor (keine Historie für versteckte Spieler)."""
+        with self._lock:
+            if self._live_key != key:
+                return
+            live_players = {p["puuid"]: p for p in self.live.get("players", [])}
+        cands = [p for p in players if live_players.get(p["puuid"], {}).get("party") is None and not p["hidden"]]
+        if len(cands) < 2:
+            return
+        last = {}
+        cutoff = now_ms() - 3 * 3600 * 1000
+        for p in cands:
+            if self._live_key != key:
+                return
+            try:
+                hist = (self.client.match_history(p["puuid"], 0, 1) or {}).get("History", [])
+            except RiotNotRunning:
+                raise
+            except Exception:
+                continue
+            if hist and (hist[0].get("GameStartTime") or 0) >= cutoff:
+                last[p["puuid"]] = hist[0]["MatchID"]
+        by_match = defaultdict(list)
+        for puuid, mid in last.items():
+            by_match[mid].append(puuid)
+        side_of = {p["puuid"]: p["side"] for p in players}
+        groups = []
+        for mid, subs in by_match.items():
+            if len(subs) < 2:
+                continue
+            md = self._get_match(mid)
+            if not md:
+                continue
+            pid = {pl["subject"]: pl.get("partyId") for pl in md.get("players", [])}
+            same = defaultdict(list)
+            for sub in subs:
+                if pid.get(sub):
+                    same[(pid[sub], side_of[sub])].append(sub)
+            groups += [g for g in same.values() if len(g) >= 2]
+        if not groups:
+            return
+        with self._lock:
+            if self._live_key != key:
+                return
+            used = [p.get("party") for p in self.live["players"] if p.get("party") is not None]
+            n = max(used, default=0)
+            for g in groups:
+                n += 1
+                for p in self.live["players"]:
+                    if p["puuid"] in g:
+                        p["party"], p["party_guess"] = n, True
+            self.live_version += 1
+
     def _scout_sides(self, key) -> list[str]:
         sides = []
         if self.config.get("scout_team", False):

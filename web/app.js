@@ -126,7 +126,7 @@ function nameCell(p) {
   if (p.hidden) return `<span class="hidden-name" title="${t("Name verborgen")}">${t("Streamer-Modus")}</span>`;
   if (!p.name) return `<span class="skel" style="width:110px"></span>`;
   const [n, tag] = p.name.split("#");
-  const dot = p.party !== null && p.party !== undefined ? `<span class="party-dot" style="background:${PARTY_COLORS[p.party % 5]}" title="${p.party === 0 ? t("Deine Party") : t("Party {n}", { n: p.party })}"></span>` : "";
+  const dot = p.party !== null && p.party !== undefined ? `<span class="party-dot ${p.party_guess ? "guess" : ""}" style="background:${PARTY_COLORS[p.party % 5]}" title="${p.party === 0 ? t("Deine Party") : t("Party {n}", { n: p.party })}${p.party_guess ? " – " + t("abgeleitet: haben ihr letztes Match zusammen in einer Party gespielt") : ""}"></span>` : "";
   return `${dot}<span class="pname">${esc(n)}<span class="tag">#${esc(tag || "")}</span></span>`;
 }
 function formSpark(rr) {
