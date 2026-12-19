@@ -1,7 +1,7 @@
-## ValoScope 0.4.1
+## ValoScope 0.4.2
 
-- **Fix**: the average rank per team in the live match now always shows the rank icon, also when no player in the lobby has exactly that rank (it showed only an abbreviation like "G3" before).
+- **Fix**: the rank icons for the team average in the live match were shown at full size since 0.4.1. They are now as large as in the player table.
 
 ### Deutsch
 
-- **Korrektur**: Der Ø-Rang pro Team im Live-Match zeigt jetzt immer das Rang-Icon, auch wenn kein Spieler in der Lobby genau diesen Rang hat (vorher stand dort nur eine Abkürzung wie „G3“).
+- **Korrektur**: Die Rang-Icons beim Teamschnitt im Live-Match wurden seit 0.4.1 in voller Größe angezeigt. Sie sind jetzt so groß wie in der Spielertabelle.
