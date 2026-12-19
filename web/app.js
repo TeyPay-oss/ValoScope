@@ -758,7 +758,7 @@ function bindDeaths(v) {
 
 
 // ================================================================== Analyse: Utility (Replays)
-const UCAT_COLOR = { smoke: "#b9c4e0", flash: "var(--signal)", recon: "var(--ally)", damage: "var(--enemy)" };
+const UCAT_COLOR = { smoke: "#b9c4e0", flash: "var(--signal)", recon: "var(--ally)", damage: "var(--enemy)", trap: "#b48cff" };
 const ucolor = (cat) => UCAT_COLOR[cat] || "#8592b0";
 const VERDICT = {
   between: ["zwischen den Teams", "var(--better)"], own: ["zu nah am eigenen Team", "var(--worse)"],
@@ -804,12 +804,12 @@ function utilMap(m, items, kills, d) {
   }).join("");
   return `<svg viewBox="0 0 100 100" class="dmap umap"><defs><pattern id="ugrid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#2a3652" stroke-width=".3"/></pattern></defs>${img}<g>${shapes}</g><g>${kmarks}</g></svg>`;
 }
-function utilLegend(withKills) {
-  const v = Object.entries(VERDICT).map(([k, [l, c]]) => `<span><i class="ring-c" style="border-color:${c}"></i>${t(l)}</span>`).join("");
-  const c = ["flash", "recon", "damage"].map((k) => `<span><i class="dia" style="background:${ucolor(k)}"></i>${esc(S.utilCats?.[k] || k)}</span>`).join("");
+function utilLegend(withKills, hasSmokes = true) {
+  const v = !hasSmokes ? "" : Object.entries(VERDICT).map(([k, [l, c]]) => `<span><i class="ring-c" style="border-color:${c}"></i>${t(l)}</span>`).join("");
+  const c = ["flash", "recon", "damage", "trap"].map((k) => `<span><i class="dia" style="background:${ucolor(k)}"></i>${esc(S.utilCats?.[k] || k)}</span>`).join("");
   const k = withKills ? `<span><i style="background:var(--ally)"></i>${t("Gegner gestorben")}</span><span><i class="x"></i>${t("Mitspieler gestorben")}</span>` : "";
   const mate = `<span><i class="ring-c dash"></i>${t("Smoke eines Mitspielers")}</span>`;
-  return `<span class="legend u-leg">${v}${withKills ? mate : ""}${c}<span><i class="dia" style="background:#8592b0"></i>${t("Sonstiges")}</span>${k}</span>`;
+  return `<span class="legend u-leg">${v}${withKills && hasSmokes ? mate : ""}${c}<span><i class="dia" style="background:#8592b0"></i>${t("Sonstiges")}</span>${k}</span>`;
 }
 function utilRoundStrip(d) {
   const mine = d.items.filter((i) => i.mine);
@@ -851,7 +851,7 @@ async function renderUtility() {
     ${opts.map((o) => `<option value="${esc(o.match_id)}" ${o.match_id === S.utilMatch ? "selected" : ""} ${o.ready ? "" : "disabled"}>${esc(o.map)} ${o.score} ${won(o.won)}, ${o.kda}, ${timeAgo(o.start_ms)}${o.failed ? " – " + t("Replay nicht lesbar") : o.ready ? "" : " – " + t("wird ausgewertet")}</option>`).join("")}</select></label>
     ${S.utilMatch ? `<button class="btn ghost" id="u-all">${t("Alle Matches")}</button><button class="btn ghost" id="u-score">${t("Scoreboard")}</button>` : ""}</div>` : "";
   if (d.empty || !d.summary) { v.innerHTML = progress + picker + mpick + utilEmpty(d); bindUtility(v, d); return finishRender(); }
-  const s = d.summary, sm = s.smoke, sup = s.support;
+  const s = d.summary, sm = s.smoke;
   const catRows = Object.entries(s.per_round).sort((a, b) => b[1] - a[1]);
   const maxC = Math.max(...catRows.map((c) => c[1]), 0.01);
   const cats = catRows.map(([k, val]) => `<div class="hbar"><span class="hb-name">${esc(d.cat_names[k] || k)}</span><div class="hb-track"><div class="grow" style="width:${(100 * val) / maxC}%;background:${ucolor(k)}"></div></div><span class="hb-val num">${fmt(val, 2)}<small>${t("pro Runde")}</small></span><span class="hb-hs num">${t("{n} gesamt", { n: s.by_cat[k] })}</span></div>`).join("");
@@ -860,7 +860,7 @@ async function renderUtility() {
     return `<div class="vbar">${parts.map(([k, p]) => p ? `<div class="grow" style="width:${p}%;background:${VERDICT[k][1]}" data-tip="${t(VERDICT[k][0])}: ${p}%"><span>${p >= 12 ? p + "%" : ""}</span></div>` : "").join("")}</div>
       <div class="legend" style="margin-top:8px">${parts.map(([k]) => `<span><i style="background:${VERDICT[k][1]}"></i>${t(VERDICT[k][0])}</span>`).join("")}</div>
       <div class="faint" style="font-size:13px;margin-top:10px">${t("Bezogen auf Smokes mit Gegnerkontakt. {p} % deiner Smokes hatten keinen Kill in ihrer Standzeit.", { p: sm.nocontact })}</div>`;
-  })() : `<div class="muted">${t("Mit diesem Agenten hast du keine Smokes gesetzt.")}</div>`;
+  })() : "";
   const tips = s.tips || [];
   const kindOf = { bad: "weak", good: "strong", neutral: "info" };
   const tipCards = tips.length ? `<div class="grid g-ins">${["bad", "good", "neutral"].map((tone) => {
@@ -873,32 +873,39 @@ async function renderUtility() {
     const dt = d.detail;
     const rsel = `<div class="rpick">${[0, ...dt.rounds.map((r) => r.n)].map((n) => `<button data-r="${n}" class="${n === S.utilRound ? "active" : ""}">${n === 0 ? t("Alle") : n}</button>`).join("")}</div>`;
     mapCard = `<div class="card" data-a>${cardHead(t("Utility-Karte"), esc(dt.map.name), `<label class="switch-l"><input type="checkbox" id="u-enemy" ${S.utilEnemy ? "checked" : ""}><span>${t("Gegner-Utility")}</span></label>`)}
-      ${rsel}<div id="u-map-wrap"></div><div class="foot">${utilLegend(true)}</div></div>`;
+      ${rsel}<div id="u-map-wrap"></div><div class="foot">${utilLegend(true, dt.items.some((i) => i.cat === "smoke"))}</div></div>`;
     strip = `<div class="card mt" data-a>${cardHead(t("Runde für Runde"), t("deine Utility, Balken = Standzeit der Smokes"), `<span class="legend"><span><i class="fk"></i>${t("erster Kill der Runde")}</span></span>`)}${utilRoundStrip(dt)}</div>`;
   } else if (d.overview && d.overview.maps.length) {
     const maps = d.overview.maps;
     if (!maps.some((m) => m.id === S.utilMap)) S.utilMap = maps[0].id;
     mapCard = `<div class="card" data-a>${cardHead(t("Deine Utility auf der Karte"), t("alle Matches mit Replay"), `<label class="select"><span>${t("Map")}</span><select id="u-mapsel">${maps.map((m) => `<option value="${esc(m.id)}" ${m.id === S.utilMap ? "selected" : ""}>${esc(m.name)} (${m.matches})</option>`).join("")}</select></label>`)}
-      <div id="u-map-wrap"></div><div class="foot">${utilLegend(false)}<span>${t("Wähle oben ein einzelnes Match für Kills und Runden.")}</span></div></div>`;
+      <div id="u-map-wrap"></div><div class="foot">${utilLegend(false, !!sm)}<span>${t("Wähle oben ein einzelnes Match für Kills und Runden.")}</span></div></div>`;
   }
+  const imp = s.impact || {};
+  const impCats = Object.keys(imp).sort((a, b) => imp[b].n - imp[a].n);
   const smokeK = sm ? [
     kpi(t("Smokes pro Runde"), num(sm.per_round, 2), t("{n} Smokes, {m}", { n: sm.n, m: esc(s.median_text) })),
     kpi(t("Zwischen den Teams"), num(sm.between, 0, "%"), t("Smokes, die Gegner und dein Team trennen")),
     kpi(t("Duelle an deinen Smokes"), sm.fight_rate === null ? "–" : num(sm.fight_rate, 0, "%"), t("{w} gewonnen, {l} verloren", { w: sm.won, l: sm.lost }), sm.fight_rate === null ? "" : cv(sm.fight_rate, 50, pct(sm.fight_rate), { abs: true, scale: 8, label: "50%" })),
   ] : [];
-  const supK = sup ? [kpi(t("Flash & Aufklärung verwertet"), num(sup.rate, 0, "%"), t("{u} von {n}: Kill deines Teams kurz danach in der Nähe", { u: sup.used, n: sup.n }))] : [];
+  const impK = impCats.map((c) => kpi(t("{c}: Wirkung", { c: esc(d.cat_names[c] || c) }), num(imp[c].rate, 0, "%"),
+    t("{u} von {n} mit Kill deines Teams kurz danach, {p} pro Runde", { u: imp[c].used, n: imp[c].n, p: fmt(imp[c].per_round, 2) })));
   const roundsK = kpi(t("Runden ohne Utility"), num(s.rounds ? (100 * s.no_util_rounds) / s.rounds : 0, 0, "%"), t("{n} von {r} Runden", { n: s.no_util_rounds, r: s.rounds }));
+  const impactCard = impCats.length ? `<div class="card${sm ? " mt" : ""}" data-a>${cardHead(t("Wirkung deiner Utility"), t("Anteil mit Kill deines Teams kurz danach in der Nähe"))}
+    <div class="hbars">${impCats.map((c) => `<div class="hbar"><span class="hb-name">${esc(d.cat_names[c] || c)}</span><div class="hb-track"><div class="grow" style="width:${imp[c].rate}%;background:${ucolor(c)}"></div></div><span class="hb-val num">${imp[c].rate}%</span><span class="hb-hs num">${t("{u} von {n}", { u: imp[c].used, n: imp[c].n })}</span></div>`).join("")}</div>
+    <div class="faint" style="font-size:13px;margin-top:10px">${t("Flash und Concuss: 4 s danach, Aufklärung: 7 s, Schaden und Verlangsamung: 6 s, Fallen: solange sie stehen.")}</div></div>` : "";
+  const smokeCard = sm ? `<div class="card" data-a>${cardHead(t("Wo deine Smokes liegen"))}${verdictBar}
+          <div class="stat-line tight"><span>${t("Sichtlinien blockiert")} <b>${sm.blocked}</b></span><span>${t("Kills durch Smoke")} <b class="res-w">${sm.thru_kill}</b> : <b class="res-l">${sm.thru_death}</b></span><span>${t("zu spät gesetzt")} <b>${sm.late_rounds}/${sm.smoke_rounds}</b></span><span>${t("Post-Plant")} <b>${sm.post_plant}</b></span></div></div>` : "";
   const scopeNote = d.scope === "match" ? `<div class="scope-note" data-a>${t("Kennzahlen und Hinweise gelten nur für dieses Match.")}</div>` : "";
   v.innerHTML = progress + picker + mpick + scopeNote + `
-    <div class="kpis">${[...smokeK, ...supK, roundsK].slice(0, 4).join("")}</div>
+    <div class="kpis">${[...smokeK, ...impK].slice(0, 3).concat(roundsK).join("")}</div>
     ${d.mirror_skipped ? `<div class="coach-note" data-a>${t("Spiegel-Pick: {n} Fähigkeiten konnten keinem der beiden Spieler mit deinem Agenten sicher zugeordnet werden und fehlen in der Auswertung.", { n: d.mirror_skipped })}</div>` : ""}
     ${tipCards}
     <div class="grid g-util mt">
       ${mapCard}
       <div class="col">
-        <div class="card" data-a>${cardHead(t("Wo deine Smokes liegen"))}${verdictBar}
-          ${sm ? `<div class="stat-line tight"><span>${t("Sichtlinien blockiert")} <b>${sm.blocked}</b></span><span>${t("Kills durch Smoke")} <b class="res-w">${sm.thru_kill}</b> : <b class="res-l">${sm.thru_death}</b></span><span>${t("zu spät gesetzt")} <b>${sm.late_rounds}/${sm.smoke_rounds}</b></span><span>${t("Post-Plant")} <b>${sm.post_plant}</b></span></div>` : ""}</div>
-        <div class="card mt" data-a>${cardHead(t("Was du einsetzt"), d.scope === "match" ? t("{r} Runden", { r: s.rounds }) : t("{m} Matches, {r} Runden", { m: s.matches, r: s.rounds }))}<div class="hbars">${cats || `<div class="muted">${t("Keine Utility erkannt.")}</div>`}</div></div>
+        ${smokeCard}${impactCard}
+        <div class="card${sm || impCats.length ? " mt" : ""}" data-a>${cardHead(t("Was du einsetzt"), d.scope === "match" ? t("{r} Runden", { r: s.rounds }) : t("{m} Matches, {r} Runden", { m: s.matches, r: s.rounds }))}<div class="hbars">${cats || `<div class="muted">${t("Keine Utility erkannt.")}</div>`}</div></div>
       </div>
     </div>
     ${strip}`;

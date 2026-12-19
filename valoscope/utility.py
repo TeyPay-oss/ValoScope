@@ -60,6 +60,9 @@ RULES = [
     ("damage", ("Molotov", "Explosive", "BeeSwarm", "ExplodeyPatch", "Decay", "Explosion", "Boomba",
                 "Projectile_Primary", "SplashGrenade")),
 ]
+# Kategorien mit Wirkungsprüfung: (Zeitfenster s nach dem Einsatz, Radius in Einheiten); None = Standzeit
+RATED = {"flash": (4.0, 2500), "recon": (7.0, 2500), "damage": (6.0, 1200), "slow": (6.0, 1500),
+         "trap": (None, 1500)}
 SMOKE_RADIUS = {"Sarge": 415, "Wraith": 410, "Iris": 400, "Mage": 450, "Smonk": 425, "Wushu": 335,
                 "Rift": 475, "Pandemic": 450}
 DEFAULT_RADIUS = 420
@@ -337,8 +340,11 @@ def evaluate(rep: dict, md: dict, me: str, agent_code_of: dict) -> dict:
               "post_plant": r in plant_rt and rt > plant_rt[r]}
         if u["cat"] == "smoke":
             _rate_smoke(it, snaps, team, team_of, SMOKE_RADIUS.get(u["code"], DEFAULT_RADIUS))
-        elif u["cat"] in ("flash", "recon"):
-            _rate_support(it, snaps, team, team_of, window=4.0 if u["cat"] == "flash" else 7.0)
+        elif u["cat"] in RATED:
+            window, radius = RATED[u["cat"]]
+            if window is None:                    # Fallen: solange sie stehen (höchstens 60 s)
+                window = min(60.0, max(3.0, it["dur"]))
+            _rate_support(it, snaps, team, team_of, window=window, radius=radius)
         items.append(it)
     return {"items": items, "rounds": n_rounds, "mirror_skipped": mirror_skipped, "my_team": my_team, "my_code": my_code,
             "first_kill_rt": first_kill_rt, "plant_rt": plant_rt, "map": (md.get("matchInfo") or {}).get("mapId"),
@@ -393,15 +399,15 @@ def _rate_smoke(it, snaps, team, team_of, radius):
         it["verdict"] = "between"
 
 
-def _rate_support(it, snaps, team, team_of, window):
-    """Flash/Concuss/Recon: Hat das Team kurz danach in der Nähe einen Kill gemacht?"""
+def _rate_support(it, snaps, team, team_of, window, radius=2500):
+    """Hat das Team kurz nach der Fähigkeit in ihrer Nähe einen Kill gemacht?"""
     c = (it["x"], it["y"])
     conv = lost = 0
     for s in snaps:
         if not (it["t"] <= s["t"] <= it["t"] + window) or s["round"] != it["round"]:
             continue
         vl = s["locs"].get(s["victim"])
-        if not vl or math.hypot(vl[0] - c[0], vl[1] - c[1]) > 2500:
+        if not vl or math.hypot(vl[0] - c[0], vl[1] - c[1]) > radius:
             continue
         if team_of(s["killer"]) == team:
             conv += 1
@@ -460,12 +466,15 @@ def summarize(evals: list[dict], lang: str = "de") -> dict:
                  "post_plant": sum(1 for s in smokes if s["post_plant"]),
                  "median_dur": round(median(s["dur"] for s in smokes), 1)}
 
-    support = [it for it in mine if it["cat"] in ("flash", "recon")]
-    sup = None
-    if support:
-        used = sum(1 for it in support if it["verdict"] == "used")
-        sup = {"n": len(support), "used": used, "rate": round(100 * used / len(support)),
-               "traded": sum(1 for it in support if it["verdict"] == "traded")}
+    # Wirkung je Kategorie (Kill deines Teams kurz danach in der Nähe)
+    impact = {}
+    for cat in RATED:
+        its = [it for it in mine if it["cat"] == cat]
+        if its:
+            used = sum(1 for it in its if it.get("verdict") == "used")
+            impact[cat] = {"n": len(its), "used": used, "rate": round(100 * used / len(its)),
+                           "per_round": round(len(its) / rounds, 2) if rounds else 0,
+                           "median_rt": round(median(it["rt"] for it in its), 1)}
 
     # ---------------------------------------------------------------- Hinweise
     tips = []
@@ -503,18 +512,41 @@ def summarize(evals: list[dict], lang: str = "de") -> dict:
             tips.append({"tone": "good", "title": T("Smokes im Post-Plant"),
                          "text": T("{n} Smokes hast du nach dem Plant gesetzt – gut, um den Defuse zu verzögern.",
                                    n=smoke["post_plant"])})
-    if sup and sup["n"] >= 5:
-        tone = "good" if sup["rate"] >= 35 else ("bad" if sup["rate"] < 20 else "neutral")
-        tips.append({"tone": tone, "title": T("Flash, Concuss & Aufklärung"),
-                     "text": T("Nach {p} % deiner unterstützenden Fähigkeiten hat dein Team kurz danach in der Nähe "
-                               "einen Kill gemacht ({u} von {n}). Spiel sie zusammen mit einem Mitspieler, der direkt "
-                               "nachrückt.", p=sup["rate"], u=sup["used"], n=sup["n"])})
+    im = impact.get("flash")
+    if im and im["n"] >= 5:
+        tone = "good" if im["rate"] >= 35 else ("bad" if im["rate"] < 20 else "neutral")
+        tips.append({"tone": tone, "title": T("Flashes und Concussions"),
+                     "text": T("Nach {p} % deiner Flashes und Concussions hat dein Team innerhalb von 4 Sekunden in der "
+                               "Nähe einen Kill gemacht ({u} von {n}). Wirf sie, wenn ein Mitspieler direkt nachrücken "
+                               "kann – oder peek selbst hinterher.", p=im["rate"], u=im["used"], n=im["n"])})
+    im = impact.get("recon")
+    if im and im["n"] >= 5:
+        tone = "good" if im["rate"] >= 30 else ("bad" if im["rate"] < 15 else "neutral")
+        tips.append({"tone": tone, "title": T("Aufklärung"),
+                     "text": T("Nach {p} % deiner Aufklärung hat dein Team kurz danach in der Nähe einen Kill gemacht "
+                               "({u} von {n}). Info wirkt am meisten, wenn dein Team sie sofort ausspielt.",
+                               p=im["rate"], u=im["used"], n=im["n"])})
+    im = impact.get("trap")
+    if im and im["n"] >= 6:
+        if im["rate"] < 15:
+            tips.append({"tone": "bad", "title": T("Fallen bringen wenig"),
+                         "text": T("Nur bei {p} % deiner Fallen und Kameras fiel während ihrer Standzeit in der Nähe ein "
+                                   "Gegner. Wechsle die Positionen – Gegner kennen Standard-Spots schnell.", p=im["rate"])})
+        elif im["rate"] >= 35:
+            tips.append({"tone": "good", "title": T("Fallen an guten Stellen"),
+                         "text": T("Bei {p} % deiner Fallen und Kameras fiel in ihrer Nähe ein Gegner – die Positionen "
+                                   "passen.", p=im["rate"])})
+    im = impact.get("damage")
+    if im and im["n"] >= 5 and im["rate"] >= 35:
+        tips.append({"tone": "good", "title": T("Schadens-Utility sitzt"),
+                     "text": T("Nach {p} % deiner Mollys, Granaten und Pfeile fiel kurz danach in der Nähe ein Gegner.",
+                               p=im["rate"])})
     if rounds and no_util_rounds / rounds >= 0.25:
         tips.append({"tone": "bad", "title": T("Runden ohne Utility"),
                      "text": T("In {n} von {r} Runden ({p} %) hast du keine Fähigkeit eingesetzt.",
                                n=no_util_rounds, r=rounds, p=round(100 * no_util_rounds / rounds))})
     return {"matches": len(evals), "rounds": rounds, "per_round": per_round, "by_cat": dict(by_cat),
-            "no_util_rounds": no_util_rounds, "smoke": smoke, "support": sup, "tips": tips,
+            "no_util_rounds": no_util_rounds, "smoke": smoke, "impact": impact, "tips": tips,
             "median_text": T("Median {s} s nach Rundenbeginn", s=N(smoke["median_rt"], 1)) if smoke else ""}
 
 

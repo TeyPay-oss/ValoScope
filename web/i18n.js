@@ -316,7 +316,6 @@ window.I18N = {
   "Duelle an deinen Smokes": ["Duels at your smokes", "Duels près de tes smokes", "Дуэли у твоих смоков"],
   "Duelle in der Nähe: {w} gewonnen, {l} verloren": ["Duels nearby: {w} won, {l} lost", "Duels à proximité : {w} gagnés, {l} perdus", "Дуэли рядом: {w} выиграно, {l} проиграно"],
   "Erster Kill der Runde nach {s} s": ["First kill of the round after {s} s", "Premier kill de la manche après {s} s", "Первое убийство раунда через {s} с"],
-  "Flash & Aufklärung verwertet": ["Flash & recon converted", "Flash et reco exploités", "Флеш и разведка реализованы"],
   "Für die Utility-Analyse. Leer lassen für den Standardordner von Valorant (…\\VALORANT\\Saved\\Demos).": ["For the utility analysis. Leave empty for Valorant's default folder (…\\VALORANT\\Saved\\Demos).", "Pour l'analyse des utilitaires. Laisse vide pour le dossier par défaut de Valorant (…\\VALORANT\\Saved\\Demos).", "Для анализа утилиты. Оставь пустым для стандартной папки Valorant (…\\VALORANT\\Saved\\Demos)."],
   "Für die gewählten Filter gibt es kein Match mit Replay. Wähle einen anderen Agenten oder Modus.": ["No match with a replay for these filters. Pick another agent or mode.", "Aucun match avec replay pour ces filtres. Choisis un autre agent ou mode.", "Для этих фильтров нет матчей с реплеем. Выбери другого агента или режим."],
   "Gegner gestorben": ["Enemy died", "Adversaire mort", "Противник погиб"],
@@ -326,7 +325,6 @@ window.I18N = {
   "Keine Utility erkannt.": ["No utility detected.", "Aucun utilitaire détecté.", "Утилита не обнаружена."],
   "Kills durch Smoke": ["Kills through smoke", "Kills à travers le smoke", "Убийства сквозь смок"],
   "Lade nach einem Match in Valorant unter Karriere → Match das Replay herunter. ValoScope liest den Replay-Ordner automatisch und wertet jede Datei einmal aus (ein paar Sekunden pro Match).": ["After a match, download the replay in Valorant under Career → Match. ValoScope reads the replay folder automatically and analyses each file once (a few seconds per match).", "Après un match, télécharge le replay dans Valorant sous Carrière → Match. ValoScope lit automatiquement le dossier des replays et analyse chaque fichier une fois (quelques secondes par match).", "После матча скачай реплей в Valorant: Карьера → Матч. ValoScope сам читает папку реплеев и один раз анализирует каждый файл (несколько секунд на матч)."],
-  "Mit diesem Agenten hast du keine Smokes gesetzt.": ["You placed no smokes with this agent.", "Tu n'as posé aucun smoke avec cet agent.", "С этим агентом ты не ставил смоков."],
   "Mitspieler gestorben": ["Teammate died", "Coéquipier mort", "Тиммейт погиб"],
   "Noch keine Replays gefunden": ["No replays found yet", "Aucun replay trouvé pour l'instant", "Реплеи пока не найдены"],
   "Ordner: {f}": ["Folder: {f}", "Dossier : {f}", "Папка: {f}"],
@@ -365,7 +363,6 @@ window.I18N = {
   "{n} gesamt": ["{n} total", "{n} au total", "всего {n}"],
   "{n} von {r} Runden": ["{n} of {r} rounds", "{n} manches sur {r}", "{n} из {r} раундов"],
   "{n}× wurde ein Mitspieler durch diesen Smoke getötet": ["A teammate was killed through this smoke {n}×", "Un coéquipier a été tué à travers ce smoke {n}×", "Тиммейта убили сквозь этот смок {n}×"],
-  "{u} von {n}: Kill deines Teams kurz danach in der Nähe": ["{u} of {n}: your team got a kill nearby shortly after", "{u} sur {n} : kill de ton équipe à proximité peu après", "{u} из {n}: вскоре убийство твоей команды рядом"],
   "{w} gewonnen, {l} verloren": ["{w} won, {l} lost", "{w} gagnés, {l} perdus", "{w} выиграно, {l} проиграно"],
   "Smoke eines Mitspielers": ["Teammate's smoke", "Smoke d'un coéquipier", "Смок тиммейта"],
   // Updates & Über
@@ -419,6 +416,12 @@ window.I18N = {
   "{n} Gegner im Streamer-Modus werden nicht analysiert.": ["{n} enemies in streamer mode are not analysed.", "{n} adversaires en mode streamer ne sont pas analysés.", "Противники в режиме стримера ({n}) не анализируются."],
   "{n} Matches auf dieser Map": ["{n} matches on this map", "{n} matchs sur cette carte", "{n} матчей на этой карте"],
   "{n} Matches, {r} Runden – verglichen mit allen Spielern dieser Matches": ["{n} matches, {r} rounds – compared with all players in those matches", "{n} matchs, {r} manches – comparé à tous les joueurs de ces matchs", "{n} матчей, {r} раундов – в сравнении со всеми игроками этих матчей"],
+  "Anteil mit Kill deines Teams kurz danach in der Nähe": ["share followed by a kill from your team nearby", "part suivie d'un kill de ton équipe à proximité", "доля с убийством твоей команды рядом вскоре после"],
+  "Flash und Concuss: 4 s danach, Aufklärung: 7 s, Schaden und Verlangsamung: 6 s, Fallen: solange sie stehen.": ["Flash and concuss: 4 s after, recon: 7 s, damage and slow: 6 s, traps: while they're up.", "Flash et étourdissement : 4 s après, reconnaissance : 7 s, dégâts et ralentissement : 6 s, pièges : tant qu'ils sont actifs.", "Флеш и оглушение: 4 с после, разведка: 7 с, урон и замедление: 6 с, ловушки: пока стоят."],
+  "Wirkung deiner Utility": ["Impact of your utility", "Effet de tes utilitaires", "Эффект твоей утилиты"],
+  "{c}: Wirkung": ["{c}: impact", "{c} : effet", "{c}: эффект"],
+  "{u} von {n}": ["{u} of {n}", "{u} sur {n}", "{u} из {n}"],
+  "{u} von {n} mit Kill deines Teams kurz danach, {p} pro Runde": ["{u} of {n} followed by a team kill, {p} per round", "{u} sur {n} suivis d'un kill de l'équipe, {p} par manche", "{u} из {n} с убийством команды вскоре, {p} за раунд"],
 };
 var I18N = window.I18N;
 if (typeof module !== "undefined") module.exports = window.I18N;
