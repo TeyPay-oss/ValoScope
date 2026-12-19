@@ -113,8 +113,8 @@ Everything lives in `%APPDATA%\ValoScope\`: `valoscope.sqlite` (your matches, RR
 
 ### Releasing a new version (maintainers)
 
-1. Raise `__version__` in `valoscope/version.py` (e.g. to `0.3.0`) and commit.
-2. Create a release on GitHub with the tag `v0.3.0` (no dot after the v), target `main`.
+1. Raise `__version__` in `valoscope/version.py` (e.g. to `0.4.0`) and write the notes for it in `RELEASE_NOTES.md` (English first, then German).
+2. Push both to `main`. If no release exists for that version yet, the workflow creates the tag and the release itself. Pushes without a new version publish nothing. Creating a release with tag `v0.4.0` on GitHub by hand still works too.
 
 GitHub Actions (`.github/workflows/release.yml`) checks that tag and version match, checks the translations, builds the exe on Windows, creates `ValoScope.exe.sha256` and attaches both to the release. The installed apps then offer the update. If the database schema changes, add an entry to `MIGRATIONS` in `valoscope/db.py`.
 
@@ -267,8 +267,8 @@ Riot Client (lokal)          Riot-Server (pd / glz / shared)        valorant-api
 
 ### Neue Version veröffentlichen
 
-1. `__version__` in `valoscope/version.py` erhöhen, z. B. auf `0.3.0`, und committen.
-2. Auf GitHub ein Release mit dem Tag `v0.3.0` anlegen (kein Punkt nach dem v), Ziel `main`.
+1. `__version__` in `valoscope/version.py` erhöhen, z. B. auf `0.4.0`, und die Notizen dazu in `RELEASE_NOTES.md` schreiben (erst Englisch, dann Deutsch).
+2. Beides auf `main` pushen. Gibt es für die Version noch kein Release, legt der Workflow Tag und Release selbst an. Ein Push ohne neue Versionsnummer veröffentlicht nichts. Ein Release mit Tag `v0.4.0` von Hand auf GitHub anzulegen geht weiterhin auch.
 
 GitHub Actions (`.github/workflows/release.yml`) prüft, ob Tag und Version zusammenpassen, prüft die Übersetzungen, baut die exe unter Windows, erzeugt `ValoScope.exe.sha256` und veröffentlicht das Release mit automatischen Änderungsnotizen. Die Notizen lassen sich danach auf GitHub bearbeiten; die App zeigt sie im Update-Fenster an.
 
