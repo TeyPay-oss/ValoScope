@@ -1,12 +1,19 @@
-# Baut ValoScope.exe und veröffentlicht ein GitHub-Release, sobald ein Tag v* gepusht wird.
-#   1. In valoscope/version.py __version__ erhöhen (z. B. 0.2.0) und committen
-#   2. git tag v0.2.0 && git push origin v0.2.0
-# Die laufenden ValoScope-Installationen finden das Release dann über die Update-Prüfung.
+# Baut ValoScope.exe und veröffentlicht ein GitHub-Release.
+#
+# Normaler Weg: __version__ in valoscope/version.py erhöhen, RELEASE_NOTES.md für die neue Version schreiben
+# und beides auf main pushen. Gibt es für die Version noch keinen Tag, legt dieser Workflow Tag und Release
+# selbst an. Ein Push ohne neue Versionsnummer veröffentlicht nichts.
+#
+# Weiterhin möglich: auf GitHub ein Release mit Tag v<version> anlegen (der Tag muss zu version.py passen).
+# Die laufenden ValoScope-Installationen finden das Release über die Update-Prüfung.
 name: Release
 
 on:
   push:
+    branches: [main]
+    paths: ["valoscope/version.py", "RELEASE_NOTES.md"]
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -24,34 +31,65 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Version bestimmen
+        id: ver
+        shell: pwsh
+        run: |
+          $v = python -c "from valoscope.version import __version__ as v; print(v)"
+          $tag = "v$v"
+          if ("${{ github.ref_type }}" -eq "tag") {
+            if ("${{ github.ref_name }}" -ne $tag) { throw "Tag ${{ github.ref_name }} passt nicht zu __version__ $v" }
+            "skip=false" >> $env:GITHUB_OUTPUT
+          } else {
+            $exists = git ls-remote --tags origin "refs/tags/$tag"
+            if ($exists) {
+              Write-Host "Release $tag gibt es schon – nichts zu tun."
+              "skip=true" >> $env:GITHUB_OUTPUT
+            } else {
+              "skip=false" >> $env:GITHUB_OUTPUT
+            }
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$v" >> $env:GITHUB_OUTPUT
+
       - name: Abhängigkeiten
+        if: steps.ver.outputs.skip != 'true'
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
 
-      - name: Version prüfen (Tag muss zu version.py passen)
-        shell: pwsh
-        run: |
-          $v = python -c "from valoscope.version import __version__ as v; print(v)"
-          if ("v$v" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} passt nicht zu __version__ $v" }
-
       - name: Übersetzungen prüfen
+        if: steps.ver.outputs.skip != 'true'
         run: python tools/check_i18n.py
 
       - name: exe bauen
+        if: steps.ver.outputs.skip != 'true'
         run: python -m PyInstaller --noconfirm --clean --onefile --noconsole --name ValoScope --icon assets/valoscope.ico --add-data "web;web" --add-data "assets;assets" main.py
 
       - name: Prüfsumme
+        if: steps.ver.outputs.skip != 'true'
         shell: pwsh
         run: |
           $h = (Get-FileHash dist/ValoScope.exe -Algorithm SHA256).Hash.ToLower()
           "$h  ValoScope.exe" | Out-File -Encoding ascii -NoNewline dist/ValoScope.exe.sha256
           Write-Host "SHA256: $h"
 
+      - name: Änderungsnotizen
+        if: steps.ver.outputs.skip != 'true'
+        id: notes
+        shell: pwsh
+        run: |
+          if (Test-Path RELEASE_NOTES.md) { "file=RELEASE_NOTES.md" >> $env:GITHUB_OUTPUT } else { "file=" >> $env:GITHUB_OUTPUT }
+
       - name: Release veröffentlichen
+        if: steps.ver.outputs.skip != 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: ValoScope ${{ steps.ver.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          body_path: ${{ steps.notes.outputs.file }}
+          generate_release_notes: ${{ steps.notes.outputs.file == '' }}
           files: |
             dist/ValoScope.exe
             dist/ValoScope.exe.sha256
-          generate_release_notes: true
