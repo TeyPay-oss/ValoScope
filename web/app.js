@@ -641,7 +641,8 @@ async function shareCard(o) {
   g.font = font(500, 20, "Barlow"); g.fillStyle = "#e8ecf5";
   (o.lines || []).forEach((l, i) => { g.fillStyle = o.accent; g.fillRect(56, 360 + i * 36, 4, 22); g.fillStyle = "#e8ecf5"; g.fillText(l, 72, 378 + i * 36); });
   g.fillStyle = "#67728e"; g.font = font(700, 16); g.fillText("VALOSCOPE", W - 56 - g.measureText("VALOSCOPE").width, H - 32);
-  g.fillStyle = "#f5d34a"; g.beginPath(); g.arc(W - 56 - g.measureText("VALOSCOPE").width - 14, H - 37, 5, 0, 7); g.fill();
+  const mark = await loadImg("/logo.png");
+  if (mark) g.drawImage(mark, W - 56 - g.measureText("VALOSCOPE").width - 34, H - 50, 26, 26);
   return c;
 }
 async function deliverImage(canvas, filename, msgEl, btn) {

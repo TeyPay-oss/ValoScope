@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/app-icon.svg" width="120" alt="ValoScope logo"></p>
+
 # ValoScope
 
 **[English](#english)** · **[Deutsch](#deutsch)**
