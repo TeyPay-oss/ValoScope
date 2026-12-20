@@ -1,7 +1,7 @@
-## ValoScope 0.4.6
+## ValoScope 0.4.7
 
-- **Explanations for abbreviations**: hover over K/D, ACS, ADR, HS%, KAST, FK, FD, 3K+, RR, WR, Act-WR, Peak and similar labels to see what they mean. They're marked with a dotted underline, in all four languages.
+- **Explanations in running text too**: abbreviations like ACS, K/D, ADR or KAST inside sentences – in the coach tips, comparison tables, subtitles and the recap tip – now also show their explanation on hover.
 
 ### Deutsch
 
-- **Erklärungen für Abkürzungen**: Fahr mit der Maus über K/D, ACS, ADR, HS%, KAST, FK, FD, 3K+, RR, WR, Act-WR, Peak und ähnliche Beschriftungen, um zu sehen, was sie bedeuten. Sie sind gepunktet unterstrichen, in allen vier Sprachen.
+- **Erklärungen auch im Fließtext**: Abkürzungen wie ACS, K/D, ADR oder KAST mitten im Text – in den Coach-Hinweisen, Vergleichstabellen, Untertiteln und im Tipp des Rückblicks – zeigen jetzt beim Hovern ebenfalls ihre Erklärung.
