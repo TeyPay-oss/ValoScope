@@ -4,11 +4,15 @@
 
 **[English](#english)** · **[Deutsch](#deutsch)**
 
-A Valorant stats tool as a desktop app: live match info, your own stats, death and utility analysis from replays, and optional enemy scouting.
+A Valorant stats tool as a desktop app: live match info, your own stats, death and utility analysis from replays, and optional enemy scouting. Built with AI – see [Made with AI](#made-with-ai).
 
 ---
 
 ## English
+
+### Made with AI
+
+ValoScope was built with AI. The idea, the direction, the testing in real matches and all decisions come from me ([TeyPay-oss](https://github.com/TeyPay-oss)). The code, the documentation, the trailer and its music were created by an AI assistant (Claude by Anthropic) based on that; the logo was also designed with AI help. I'm saying this openly because I don't want to take credit for work I didn't write myself.
 
 ### Screenshots
 
@@ -217,6 +221,10 @@ ValoScope isn't endorsed by Riot Games and doesn't reflect the views or opinions
 ## Deutsch
 
 Ein Valorant-Statistik-Tool als Desktop-App: Live-Infos zum Match, eigene Statistiken, Todes- und Utility-Analyse aus Replays und optionales Gegner-Scouting.
+
+### Mit KI erstellt
+
+ValoScope ist mit KI entstanden. Die Idee, die Richtung, das Testen in echten Matches und alle Entscheidungen kommen von mir ([TeyPay-oss](https://github.com/TeyPay-oss)). Code, Dokumentation, Trailer und dessen Musik hat auf dieser Grundlage ein KI-Assistent erstellt (Claude von Anthropic); auch das Logo ist mit KI-Hilfe entstanden. Ich sage das offen, weil ich mich nicht mit fremden Federn schmücken möchte.
 
 ### Screenshots
 
