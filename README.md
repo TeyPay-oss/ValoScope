@@ -10,6 +10,14 @@ A Valorant stats tool as a desktop app: live match info, your own stats, death a
 
 ## English
 
+### Screenshots
+
+<table>
+<tr><td width="50%"><a href="docs/screenshots/en-live.jpg"><img src="docs/screenshots/en-live.jpg" alt="Live match with win chance and team scouting"></a><br><sub>Live match with win chance and team scouting</sub></td><td width="50%"><a href="docs/screenshots/en-recap.jpg"><img src="docs/screenshots/en-recap.jpg" alt="Recap after the match"></a><br><sub>Recap after the match</sub></td></tr>
+<tr><td width="50%"><a href="docs/screenshots/en-stats.jpg"><img src="docs/screenshots/en-stats.jpg" alt="Stats with RR history and streaks"></a><br><sub>Stats with RR history and streaks</sub></td><td width="50%"><a href="docs/screenshots/en-coach.jpg"><img src="docs/screenshots/en-coach.jpg" alt="Coach tips per agent"></a><br><sub>Coach tips per agent</sub></td></tr>
+<tr><td width="50%"><a href="docs/screenshots/en-deaths.jpg"><img src="docs/screenshots/en-deaths.jpg" alt="Death map"></a><br><sub>Death map</sub></td><td width="50%"><a href="docs/screenshots/en-utility.jpg"><img src="docs/screenshots/en-utility.jpg" alt="Smokes and utility from replays"></a><br><sub>Smokes and utility from replays</sub></td></tr>
+</table>
+
 ### Features
 
 Layout: **Live** · **Stats** (Overview, Matches, Teammates) · **Analysis** (Coach, Deaths, Utility, Win chance) · overlay button · gear icon for settings. Mode and match filters apply to Stats and Analysis.
@@ -209,6 +217,14 @@ ValoScope isn't endorsed by Riot Games and doesn't reflect the views or opinions
 ## Deutsch
 
 Ein Valorant-Statistik-Tool als Desktop-App: Live-Infos zum Match, eigene Statistiken, Todes- und Utility-Analyse aus Replays und optionales Gegner-Scouting.
+
+### Screenshots
+
+<table>
+<tr><td width="50%"><a href="docs/screenshots/de-live.jpg"><img src="docs/screenshots/de-live.jpg" alt="Live-Match mit Siegchance und Team-Scouting"></a><br><sub>Live-Match mit Siegchance und Team-Scouting</sub></td><td width="50%"><a href="docs/screenshots/de-recap.jpg"><img src="docs/screenshots/de-recap.jpg" alt="Rückblick nach dem Match"></a><br><sub>Rückblick nach dem Match</sub></td></tr>
+<tr><td width="50%"><a href="docs/screenshots/de-stats.jpg"><img src="docs/screenshots/de-stats.jpg" alt="Statistik mit RR-Verlauf und Serien"></a><br><sub>Statistik mit RR-Verlauf und Serien</sub></td><td width="50%"><a href="docs/screenshots/de-coach.jpg"><img src="docs/screenshots/de-coach.jpg" alt="Coach-Tipps pro Agent"></a><br><sub>Coach-Tipps pro Agent</sub></td></tr>
+<tr><td width="50%"><a href="docs/screenshots/de-deaths.jpg"><img src="docs/screenshots/de-deaths.jpg" alt="Todes-Karte"></a><br><sub>Todes-Karte</sub></td><td width="50%"><a href="docs/screenshots/de-utility.jpg"><img src="docs/screenshots/de-utility.jpg" alt="Smokes und Utility aus Replays"></a><br><sub>Smokes und Utility aus Replays</sub></td></tr>
+</table>
 
 ### Was es kann
 
