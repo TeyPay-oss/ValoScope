@@ -24,6 +24,16 @@ def make_server(service, web_dir: str, config: dict, save_config, port: int = 0,
         def log_message(self, *args):
             pass
 
+        def _host_ok(self) -> bool:
+            """Schutz vor DNS-Rebinding: Eine fremde Webseite, deren Domain auf 127.0.0.1 umgebogen wird,
+            schickt ihren eigenen Namen im Host-Header mit. Wir antworten nur auf 127.0.0.1/localhost."""
+            host = (self.headers.get("Host") or "").strip().lower()
+            name = host.rsplit(":", 1)[0] if host.count(":") == 1 else host
+            if name not in ("127.0.0.1", "localhost"):
+                self.send_error(403)
+                return False
+            return True
+
         def _json(self, data, code=200):
             body = json.dumps(data).encode()
             self.send_response(code)
@@ -70,6 +80,8 @@ def make_server(service, web_dir: str, config: dict, save_config, port: int = 0,
             self.wfile.write(body)
 
         def do_GET(self):
+            if not self._host_ok():
+                return
             u = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             try:
@@ -108,6 +120,8 @@ def make_server(service, web_dir: str, config: dict, save_config, port: int = 0,
                 return self._json({"error": str(e)}, 500)
 
         def do_POST(self):
+            if not self._host_ok():
+                return
             u = urlparse(self.path)
             # Nur die eigene Oberfläche darf schreiben: fremde Webseiten können diesen Header nicht
             # ohne Preflight setzen, und Preflights beantworten wir nicht.
