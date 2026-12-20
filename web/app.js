@@ -1481,6 +1481,7 @@ async function renderSettings() {
       <div class="setting"><div><div>${t("Beim Start nach Updates suchen")}</div><div class="desc">${t("Fragt bei GitHub die neueste Version ab. Installiert wird nur, wenn du es bestätigst.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="update_check" ${c.update_check !== false ? "checked" : ""}><span></span></label></div>
       <div class="legal">${t("ValoScope nutzt wie VALORANT-rank-yoinker die lokale Riot-Client-API und inoffizielle Riot-Endpunkte. Es liest keinen Spielspeicher und verändert nichts am Spiel. Riot unterstützt das nicht offiziell, die Nutzung erfolgt auf eigenes Risiko. Spieler im Streamer-Modus bleiben anonym.")}</div>
+      <div class="legal">${t("Mit KI erstellt: Idee, Tests und Entscheidungen von TeyPay-oss, Code und Texte von einem KI-Assistenten (Claude von Anthropic).")}</div>
       <div class="legal">${t("Nicht von Riot genehmigt. Live-Funktionen nutzt du auf eigenes Risiko.")}</div>
       <div class="legal faint">${t("ValoScope ist nicht von Riot Games unterstützt und gibt nicht die Ansichten von Riot Games oder von an der Produktion oder Verwaltung von Riot-Games-Eigentum beteiligten Personen wieder. Riot Games und alle zugehörigen Eigentumsrechte sind Marken oder eingetragene Marken von Riot Games, Inc.")}</div>
       <div class="legal faint">${t("Freie Software unter der GNU GPL v3.")}${u.repo ? ` <a href="https://github.com/${esc(u.repo)}" target="_blank" rel="noopener">github.com/${esc(u.repo)}</a>` : ""}</div>

@@ -137,6 +137,7 @@ window.I18N = {
   "Abschnitt einer Valorant-Season von etwa zwei Monaten. Ränge werden pro Act gewertet.": ["A part of a Valorant season lasting about two months. Ranks are counted per act.", "Partie d'une saison Valorant d'environ deux mois. Les rangs sont comptés par acte.", "Часть сезона Valorant длиной около двух месяцев. Ранги считаются по актам."],
   "Höchster Rang, den der Spieler je erreicht hat.": ["Highest rank the player has ever reached.", "Rang le plus élevé jamais atteint par le joueur.", "Самый высокий ранг, которого игрок достигал."],
   "Ø steht für Durchschnitt.": ["Ø means average.", "Ø signifie moyenne.", "Ø означает среднее."],
+  "Mit KI erstellt: Idee, Tests und Entscheidungen von TeyPay-oss, Code und Texte von einem KI-Assistenten (Claude von Anthropic).": ["Made with AI: idea, testing and decisions by TeyPay-oss, code and texts by an AI assistant (Claude by Anthropic).", "Créé avec l'IA : idée, tests et décisions par TeyPay-oss, code et textes par un assistant IA (Claude d'Anthropic).", "Создано с помощью ИИ: идея, тесты и решения — TeyPay-oss, код и тексты — ИИ-ассистент (Claude от Anthropic)."],
   "Backend nicht erreichbar": ["Backend not reachable", "Backend injoignable", "Бэкенд недоступен"],
   "besser": ["better", "mieux", "лучше"],
   "schlechter": ["worse", "moins bien", "хуже"],
