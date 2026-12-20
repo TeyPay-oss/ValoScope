@@ -76,6 +76,7 @@ function countUps(root) {
 function finishRender() {
   const v = view();
   glossify(v);
+  glossInline(v);
   if (S.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     v.classList.remove("anim");
     void v.offsetWidth;
@@ -207,7 +208,41 @@ function glossify(root) {
   bindTips(root);
 }
 
-function openModal(html) { $("#modal-body").innerHTML = html; $("#modal").classList.remove("hidden"); glossify($("#modal-body")); }
+// Abkürzungen mitten im Text (Coach-Hinweise, Vergleichstabellen, Untertitel) einzeln markieren
+const GLOSS_INLINE_SEL = ".i-title, .i-text, .coach-head .muted, .card-head .hint, table.data td:first-child, .rc-tip, .idle-note, .ch-focus";
+const GLOSS_TOKEN = /(^|[^\w/])(K\/D\/A|K\/D|ACS|ADR|KAST|HS ?%|RR|FK|FD|3K\+)(?![\w/])/g;
+function glossInline(root) {
+  $$(GLOSS_INLINE_SEL, root).forEach((el) => {
+    if (el._glossIn || el.closest("[data-tip]")) return;
+    el._glossIn = true;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach((n) => {
+      const text = n.textContent;
+      GLOSS_TOKEN.lastIndex = 0;
+      if (!GLOSS_TOKEN.test(text) || n.parentElement.closest(".abbr, [data-tip], svg")) return;
+      const frag = document.createDocumentFragment();
+      let last = 0;
+      GLOSS_TOKEN.lastIndex = 0;
+      for (let m; (m = GLOSS_TOKEN.exec(text));) {
+        const start = m.index + m[1].length, tok = m[2];
+        frag.append(text.slice(last, start));
+        const sp = document.createElement("span");
+        sp.className = "abbr";
+        sp.textContent = tok;
+        const key = tok === "HS %" ? "HS%" : tok;
+        sp.dataset.tip = `<b>${esc(tok)}</b><br>${esc(t(GLOSSARY[key]))}`;
+        frag.append(sp);
+        last = start + tok.length;
+      }
+      frag.append(text.slice(last));
+      n.replaceWith(frag);
+    });
+  });
+}
+
+function openModal(html) { $("#modal-body").innerHTML = html; $("#modal").classList.remove("hidden"); glossify($("#modal-body")); glossInline($("#modal-body")); bindTips($("#modal-body")); }
 function closeModal() { $("#modal").classList.add("hidden"); }
 
 // Hinweis vor Live-Funktionen mit Risiko (Gegner-Scouting, Gegner-Partys, Overlay); einmal bestätigen reicht
