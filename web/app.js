@@ -574,14 +574,10 @@ function scoutCard(d, team, side = "enemy") {
 }
 function predictionCard(pr) {
   if (!pr) return "";
-  const rows = pr.factors.map((f) => {
-    const cls = f.pp > 0.4 ? "res-w" : f.pp < -0.4 ? "res-l" : "faint";
-    return `<div class="pf-row"><span>${esc(f.label)}</span><span class="num faint">${esc(f.ally)} : ${esc(f.enemy)}</span><span class="num ${cls}">${f.pp > 0 ? "+" : ""}${fmt(f.pp, 1)} %</span></div>`;
-  }).join("");
-  return `<div class="card pred-card" data-a>${cardHead(t("Siegchance"), t("Schätzung aus Rang, Momentum, Act-Siegquote und Form"))}
-    <div class="pred-bar"><div class="a" style="width:${pr.ally}%"><b class="num">${pr.ally}%</b> ${t("Dein Team")}</div><div class="e" style="width:${pr.enemy}%">${t("Gegner")} <b class="num">${pr.enemy}%</b></div></div>
-    <div class="pf">${rows}</div>
-    <div class="faint" style="font-size:12px;margin-top:8px">${pr.confidence === "low" ? t("Wenig Daten (ungewertete oder unbekannte Spieler) – die Schätzung ist unsicher.") + " " : ""}${t("Ein einzelnes Match hat viel Zufall: Auch bei 60 % verliert man 4 von 10 solcher Matches.")}</div></div>`;
+  // Nur der Balken; die Aufschlüsselung steht beim Drüberfahren mit der Maus
+  const tip = pr.factors.map((f) => `${esc(f.label)}: <b>${f.pp > 0 ? "+" : ""}${fmt(f.pp, 1)} %</b>`).join("<br>");
+  return `<div class="card pred-card compact" data-a>${cardHead(t("Siegchance"), pr.confidence === "low" ? t("unsichere Schätzung, wenig Daten") : "")}
+    <div class="pred-bar" data-tip="${esc(tip)}"><div class="a" style="width:${pr.ally}%"><b class="num">${pr.ally}%</b> ${t("Dein Team")}</div><div class="e" style="width:${pr.enemy}%">${t("Gegner")} <b class="num">${pr.enemy}%</b></div></div></div>`;
 }
 function scoutMap(m, evs) {
   if (!m || m.xm === undefined || m.xm === null || !evs.length) return "";

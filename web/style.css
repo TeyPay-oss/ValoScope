@@ -821,3 +821,6 @@ body.overlay { font-size: 14px; }
 .rc-need.ok { border-left-color: var(--signal); }
 .rc-need.hard { border-left-color: #ff9f5a; }
 .rc-need.lost { border-left-color: var(--loss); color: var(--text-muted); }
+.pred-card.compact { padding-bottom: 16px; }
+.pred-card.compact .card-head { margin-bottom: 10px; }
+.pred-card .pred-bar[data-tip] { cursor: help; }
