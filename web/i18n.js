@@ -183,6 +183,7 @@ window.I18N = {
   "startet jetzt": ["starts now", "commence maintenant", "начинается сейчас"],
   "Aufgaben im Live-Match": ["Tasks in live match", "Missions en match live", "Задания в живом матче"],
   "Zeigt deine laufenden Aufgaben aus der Entwicklung im Live-Match und im Overlay, damit du dein Ziel im Blick hast.": ["Shows your current tasks from Progress in the live match and in the overlay, so you keep your goal in view.", "Affiche tes missions en cours de la Progression en match live et dans l'overlay, pour garder ton objectif en vue.", "Показывает текущие задания из раздела «Прогресс» в живом матче и в оверлее, чтобы цель была перед глазами."],
+  "Bisher {v}.": ["So far {v}.", "Pour l'instant {v}.", "Пока {v}."],
   "Backend nicht erreichbar": ["Backend not reachable", "Backend injoignable", "Бэкенд недоступен"],
   "besser": ["better", "mieux", "лучше"],
   "schlechter": ["worse", "moins bien", "хуже"],

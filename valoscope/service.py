@@ -1361,17 +1361,26 @@ class Service:
                 "finished": sum(1 for t in tasks if t["status"] in ("done", "failed"))}
 
     def _recap_tasks(self, match_id: str) -> list[dict]:
-        """Aufgaben, für die dieses Match gezählt hat."""
+        """Aufgaben, für die dieses Match gezählt hat – bei laufenden dazu, was in den restlichen Matches nötig ist."""
+        from .progress import requirement, requirement_text
         rows = self._dev_rows()
         out = []
-        for t in self.db.q("SELECT * FROM tasks WHERE puuid = ? AND status IN ('active','done','failed')", (self.client.puuid,)):
+        for t in self.db.q("SELECT * FROM tasks WHERE puuid = ? AND status IN ('active','done','failed') ORDER BY id",
+                           (self.client.puuid,)):
             v = self._task_view(t, rows)
             for i, g in enumerate(v["games"]):
                 if g["match_id"] == match_id:
-                    out.append({"title": v["title"], "metric_name": v["metric_name"], "v": g["v"], "hit": g["hit"],
-                                "k": i + 1, "need": v["need"], "target_fmt": v["target_fmt"],
-                                "status": v["status"] if i + 1 == v["need"] else "active",
-                                "result_fmt": v["result_fmt"]})
+                    entry = {"title": v["title"], "metric_name": v["metric_name"], "v": g["v"], "hit": g["hit"],
+                             "k": i + 1, "need": v["need"], "target_fmt": v["target_fmt"],
+                             "status": v["status"] if i + 1 == v["need"] else "active",
+                             "result_fmt": v["result_fmt"], "current_fmt": v["current_fmt"]}
+                    if t["status"] == "active":
+                        counted = [r for r in rows if r["start_ms"] > t["created_ms"]][:t["need"]]
+                        before = [r for r in rows if r["start_ms"] <= t["created_ms"]]
+                        req = requirement(t["metric"], counted, t["need"], t["target"], before)
+                        if req:
+                            entry.update(need_state=req["state"], need_text=requirement_text(self.lang, t["metric"], req))
+                    out.append(entry)
         return out
 
     def recap(self, match_id: str = "") -> dict:

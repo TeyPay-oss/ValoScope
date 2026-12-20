@@ -203,3 +203,62 @@ def describe(task: dict, lang: str) -> dict:
     return {"title": tr(lang, title, name=name(lang, key)), "tip": tr(lang, tip), "reason": reason, "goal": goal,
             "metric_name": name(lang, key), "target_fmt": fmt(lang, key, task["target"]),
             "baseline_fmt": fmt(lang, key, task["baseline"])}
+
+
+# ---------------------------------------------------------------- Was brauchst du noch?
+# Wert = Faktor · Zähler / Nenner (über alle Matches der Aufgabe zusammengerechnet)
+RATIO = {"hs": ("hs", "shots", 100), "kd": ("kills", "deaths", 1), "acs": ("score", "rounds", 1),
+         "adr": ("damage", "rounds", 1), "kast": ("kast", "rounds", 100), "fd": ("fd", "rounds", 100)}
+
+
+def requirement(key: str, counted: list[dict], need: int, target: float, history: list[dict]) -> dict | None:
+    """Welchen Schnitt brauchst du in den restlichen Matches, damit die Aufgabe noch klappt?
+
+    Für den Nenner der restlichen Matches (Schüsse, Tode, Runden) nehmen wir deinen üblichen Wert pro Match.
+    state: "safe" (schon sicher), "ok" (machbar), "hard" (über deinem Bestwert der letzten Matches),
+           "lost" (rechnerisch nicht mehr möglich).
+    """
+    left = need - len(counted)
+    if left <= 0:
+        return None
+    num_k, den_k, f = RATIO[key]
+    s = pool(counted)
+    ref = history[-30:] or counted
+    if not ref:
+        return None
+    den_avg = pool(ref)[den_k] / len(ref)
+    if den_avg <= 0:
+        return None
+    req = f * (target / f * (s[den_k] + left * den_avg) - s[num_k]) / (left * den_avg)
+    higher = METRICS[key][4]
+    singles = [value(key, pool([r])) for r in ref]
+    singles = [v for v in singles if v is not None]
+    best = (max(singles) if higher else min(singles)) if singles else None
+    if higher:
+        if req <= 0:
+            state = "safe"
+        elif f == 100 and req > 100:
+            state = "lost"
+        else:
+            state = "hard" if best is not None and req > best else "ok"
+    else:
+        if req < 0:
+            state = "lost"
+        elif req >= 100:
+            state = "safe"
+        else:
+            state = "hard" if best is not None and req < best else "ok"
+    return {"state": state, "left": left, "value": req, "best": best}
+
+
+NEED_TEXT = {
+    "safe": "Schon sicher: selbst mit schwachen restlichen Matches erreichst du das Ziel.",
+    "ok": "Noch {left} offen: du brauchst im Schnitt {v}.",
+    "hard": "Noch {left} offen: du bräuchtest im Schnitt {v}, besser als dein bestes Match der letzten Zeit ({best}).",
+    "lost": "Rechnerisch nicht mehr zu schaffen, auch mit perfekten restlichen Matches.",
+}
+
+
+def requirement_text(lang: str, key: str, r: dict) -> str:
+    return tr(lang, NEED_TEXT[r["state"]], left=r["left"], v=f"{name(lang, key)} {fmt(lang, key, r['value'])}",
+              best=fmt(lang, key, r["best"]))

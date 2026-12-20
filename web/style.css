@@ -816,3 +816,8 @@ body.overlay { font-size: 14px; }
 .ov-task { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 3px 6px; font-size: 13px; }
 .ov-tt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ov-task .num { color: var(--text-secondary); font-size: 12px; }
+.rc-need { grid-column: 2 / -1; font-size: 13px; color: var(--text-secondary); margin: -2px 0 4px; padding-left: 8px; border-left: 2px solid var(--slate-3); }
+.rc-need.safe { border-left-color: var(--win); }
+.rc-need.ok { border-left-color: var(--signal); }
+.rc-need.hard { border-left-color: #ff9f5a; }
+.rc-need.lost { border-left-color: var(--loss); color: var(--text-muted); }

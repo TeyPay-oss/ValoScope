@@ -1589,7 +1589,8 @@ function recapTasks(list) {
   if (!list || !list.length) return "";
   return `<div class="rc-fame rc-tasks"><div class="lbl">${t("Aufgaben")}</div><ul>${list.map((x) => {
     const end = x.status === "done" ? `<span class="task-res done">${t("Geschafft")}</span>` : x.status === "failed" ? `<span class="task-res failed">${t("Nicht geschafft")}</span>` : `<span class="faint">${x.k}/${x.need}</span>`;
-    return `<li><span class="pip ${x.hit ? "hit" : "miss"}"></span><span>${esc(x.title)}</span><b class="num">${esc(x.v)}</b><span class="faint">${t("Ziel {z}", { z: esc(x.target_fmt) })}</span>${end}</li>`;
+    const needLine = x.need_text ? `<div class="rc-need ${x.need_state}">${x.status === "active" && x.k < x.need ? `${t("Bisher {v}.", { v: esc(x.current_fmt) })} ` : ""}${esc(x.need_text)}</div>` : "";
+    return `<li><span class="pip ${x.hit ? "hit" : "miss"}"></span><span>${esc(x.title)}</span><b class="num">${esc(x.v)}</b><span class="faint">${t("Ziel {z}", { z: esc(x.target_fmt) })}</span>${end}${needLine}</li>`;
   }).join("")}</ul><button class="link-btn" id="rc-tasks-go">${t("Zur Entwicklung")}</button></div>`;
 }
 
