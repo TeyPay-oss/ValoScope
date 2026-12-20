@@ -18,8 +18,9 @@ if exist dist rmdir /s /q dist
 if exist ValoScope.spec del /q ValoScope.spec
 
 echo [3/4] Baue dist\ValoScope.exe mit Logo ...
+python "%~dp0tools\make_version_file.py" || (echo [FEHLER] Versionsangaben konnten nicht erzeugt werden & pause & exit /b 1)
 python -m PyInstaller --noconfirm --clean --onefile --noconsole --name ValoScope ^
-  --icon "%~dp0assets\valoscope.ico" ^
+  --icon "%~dp0assets\valoscope.ico" --version-file "%~dp0build\version_info.txt" ^
   --add-data "%~dp0web;web" --add-data "%~dp0assets;assets" ^
   "%~dp0main.py"
 if errorlevel 1 (echo [FEHLER] PyInstaller ist fehlgeschlagen, siehe Ausgabe oben. & pause & exit /b 1)

@@ -93,7 +93,7 @@ English, German, French and Russian, switchable via the gear icon (Settings → 
 
 Get `ValoScope.exe` from **Releases** on the GitHub page. Put it in its own folder (e.g. `Documents\ValoScope`, not `Program Files`) and run it. No Python needed.
 
-On first start Windows may show "Windows protected your PC" because the file isn't signed: "More info" → "Run anyway".
+On first start Windows may show "Windows protected your PC" because the file isn't signed: "More info" → "Run anyway". See the [Code signing policy](CODE_SIGNING_POLICY.md).
 
 **Updates:** ValoScope checks GitHub for a new version on start. If there is one, a notice appears at the top right. Clicking it shows the changes; "Update now" downloads the new exe, verifies its SHA-256 checksum and swaps it in. Your data in `%APPDATA%\ValoScope` is kept. Can be turned off in settings.
 
@@ -297,7 +297,7 @@ Deutsch, Englisch, Französisch und Russisch, umschaltbar über das Zahnrad (Ein
 
 Die fertige `ValoScope.exe` gibt es unter **Releases** auf der GitHub-Seite. Herunterladen, in einen eigenen Ordner legen (z. B. `Dokumente\ValoScope`, nicht `Programme`) und starten. Python ist dafür nicht nötig.
 
-Windows zeigt beim ersten Start eventuell „Der Computer wurde durch Windows geschützt“, weil die Datei nicht signiert ist: „Weitere Informationen“ → „Trotzdem ausführen“.
+Windows zeigt beim ersten Start eventuell „Der Computer wurde durch Windows geschützt“, weil die Datei nicht signiert ist: „Weitere Informationen“ → „Trotzdem ausführen“. Siehe [Code signing policy](CODE_SIGNING_POLICY.md).
 
 **Updates:** ValoScope fragt beim Start bei GitHub nach einer neuen Version. Gibt es eine, erscheint oben rechts ein Hinweis. Ein Klick zeigt die Änderungen, „Jetzt aktualisieren“ lädt die neue exe, prüft ihre SHA-256-Prüfsumme und tauscht sie aus. Deine Daten in `%APPDATA%\ValoScope` bleiben erhalten. Abschaltbar in den Einstellungen.
 

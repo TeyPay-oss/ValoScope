@@ -64,7 +64,9 @@ jobs:
 
       - name: exe bauen
         if: steps.ver.outputs.skip != 'true'
-        run: python -m PyInstaller --noconfirm --clean --onefile --noconsole --name ValoScope --icon assets/valoscope.ico --add-data "web;web" --add-data "assets;assets" main.py
+        run: |
+          python tools/make_version_file.py
+          python -m PyInstaller --noconfirm --clean --onefile --noconsole --name ValoScope --icon assets/valoscope.ico --version-file build/version_info.txt --add-data "web;web" --add-data "assets;assets" main.py
 
       - name: Prüfsumme
         if: steps.ver.outputs.skip != 'true'
@@ -79,7 +81,12 @@ jobs:
         id: notes
         shell: pwsh
         run: |
-          if (Test-Path RELEASE_NOTES.md) { "file=RELEASE_NOTES.md" >> $env:GITHUB_OUTPUT } else { "file=" >> $env:GITHUB_OUTPUT }
+          # Notizen + Hinweis auf die Signier-Richtlinie (verlangt SignPath auf der Download-Seite)
+          $notes = if (Test-Path RELEASE_NOTES.md) { Get-Content RELEASE_NOTES.md -Raw -Encoding utf8 } else { "" }
+          $footer = "`n`n---`n[Code signing policy](https://github.com/TeyPay-oss/ValoScope/blob/main/CODE_SIGNING_POLICY.md)"
+          New-Item -ItemType Directory -Force build | Out-Null
+          Set-Content -Path build/release_body.md -Value ($notes + $footer) -Encoding utf8
+          "file=build/release_body.md" >> $env:GITHUB_OUTPUT
 
       - name: Release veröffentlichen
         if: steps.ver.outputs.skip != 'true'
