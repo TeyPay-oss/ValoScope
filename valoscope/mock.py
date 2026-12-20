@@ -54,7 +54,28 @@ def demo_content(cache_dir: str) -> Content:
     for i, s in enumerate(SKINS):
         c.skins[f"skin{i:04d}-0000-0000-0000-000000000000"] = {"name": f"{s} Vandal", "icon": None}
     c.load_tiers()  # echte Rang-Bilder, falls valorant-api.com erreichbar ist
+    _real_assets(c, cache_dir)
     return c
+
+
+def _real_assets(c: Content, cache_dir: str) -> None:
+    """Falls valorant-api.com erreichbar ist: echte Agenten- und Map-Bilder über den Namen zuordnen.
+    Die Koordinaten der Demo bleiben erfunden, nur die Bilder sind echt."""
+    try:
+        real = Content(cache_dir)
+        real.load("de-DE")
+    except Exception:
+        return
+    by_name = {a["name"]: a for a in real.agents.values()}
+    for a in c.agents.values():
+        r = by_name.get(a["name"])
+        if r:
+            a.update(icon=r["icon"], code=r.get("code"), abilities=r.get("abilities", {}))
+    maps = {m["name"]: m for m in real.maps.values()}
+    for m in c.maps.values():
+        r = maps.get(m["name"])
+        if r:
+            m.update(splash=r["splash"], icon=r["icon"], minimap=r["minimap"])
 
 
 class MockClient:
