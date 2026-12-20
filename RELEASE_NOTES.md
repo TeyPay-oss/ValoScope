@@ -1,7 +1,19 @@
-## ValoScope 0.4.2
+## ValoScope 0.4.3
 
-- **Fix**: the rank icons for the team average in the live match were shown at full size since 0.4.1. They are now as large as in the player table.
+Utility analysis checked against 11 real replays:
+
+- **Fixed double counting**: Skye's Guiding Light and Neon's Relay Bolt were counted twice per use.
+- **Hush**: Flow is now counted as movement (was shown as a flash); Displacement is placed where it takes effect.
+- **Cypher**: Neural Theft now counts as ultimate. **Yoru**: the stationary fake teleport belongs to Gatecrash.
+- **Real ability names** for Miks, Hush, Harbor, Iso, Neon and Skye. Iso's Undercut is now recorded at all.
+- Already analysed replays are re-analysed automatically.
 
 ### Deutsch
 
-- **Korrektur**: Die Rang-Icons beim Teamschnitt im Live-Match wurden seit 0.4.1 in voller Größe angezeigt. Sie sind jetzt so groß wie in der Spielertabelle.
+Utility-Auswertung an 11 echten Replays geprüft:
+
+- **Doppelzählungen behoben**: Skyes Guiding Light und Neons Relay Bolt wurden pro Einsatz doppelt gezählt.
+- **Hush**: Flow zählt jetzt als Bewegung (stand vorher als Flash); Displacement liegt dort, wo es wirkt.
+- **Cypher**: Neural Theft zählt als Ultimate. **Yoru**: der stehende Fake-Teleport gehört zu Gatecrash.
+- **Echte Fähigkeitsnamen** für Miks, Hush, Harbor, Iso, Neon und Skye. Isos Undercut wird jetzt überhaupt erfasst.
+- Bereits ausgewertete Replays werden automatisch neu analysiert.
