@@ -715,3 +715,10 @@ body.overlay { font-size: 14px; }
 .ov-rank .num { font-size: 12px; color: var(--text-secondary); width: 22px; text-align: right; }
 .ov-idle { display: grid; place-items: center; gap: 10px; color: var(--text-muted); padding: 60px 0; }
 @media (max-width: 900px) { .kpi-grid.g4 { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------------------------------------------------------------- Hinweis vor Live-Funktionen */
+.confirm { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; background: rgba(8, 11, 19, .72); animation: sp-fade .15s ease both; opacity: 0; }
+.confirm-box { width: min(460px, calc(100vw - 40px)); background: var(--slate-1); border: 1px solid var(--slate-3); border-top: 3px solid var(--signal); border-radius: var(--radius); padding: 22px 24px 18px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.confirm-box h3 { margin: 0 0 10px; font-family: var(--display); font-size: 20px; }
+.confirm-box p { margin: 0; color: var(--text-secondary); line-height: 1.5; font-size: 15px; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }

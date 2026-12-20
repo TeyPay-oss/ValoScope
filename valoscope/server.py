@@ -145,6 +145,11 @@ def make_server(service, web_dir: str, config: dict, save_config, port: int = 0,
                 service.sync_history_async(older=bool(body.get("older")))
                 return self._json({"ok": True})
             if u.path == "/api/config":
+                # Live-Funktionen mit Risiko erst nach bestätigtem Hinweis
+                if not config.get("risk_ack") and not body.get("risk_ack"):
+                    for k in ("scout_enemies", "infer_enemy_parties"):
+                        if body.get(k) is True:
+                            body[k] = False
                 lang_changed = "ui_language" in body and body["ui_language"] != config.get("ui_language")
                 config.update({k: v for k, v in body.items() if k in config})
                 save_config(config)

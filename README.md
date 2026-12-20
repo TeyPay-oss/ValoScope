@@ -113,7 +113,16 @@ Everything lives in `%APPDATA%\ValoScope\`: `valoscope.sqlite` (your matches, RR
 - ValoScope **does not read game memory** and changes nothing in the game. It uses the same local API as VALORANT-rank-yoinker. This API is **not officially supported** by Riot; use at your own risk, and Riot can change the endpoints at any time.
 - Each user only sees their own account: ValoScope uses the Riot Client logged in on that PC.
 - **Streamer mode is respected.** For players in incognito mode no name, peak or history is loaded, and they are not scouted. Only the current rank is shown, as in the game.
-- The server only listens on `127.0.0.1` and can't be reached from the network.
+- The server only listens on `127.0.0.1` and can't be reached from the network. It also refuses requests made under any other host name, so websites open in your browser can't read it.
+- **Live features are off by default and at your own risk.** Enemy scouting, detecting enemy parties and the overlay show you live info about other players. Riot's developer policies don't officially allow this for third-party tools; Riot has tolerated similar tools like VRY so far, but there's no guarantee against a ban. ValoScope asks you to confirm this once before turning one of them on. Stats, recap, deaths, utility analysis and coach are review features after the match.
+- ValoScope isn't registered with or approved by Riot Games.
+
+### Privacy
+
+- **No server, no tracking.** ValoScope has no server of its own and sends no usage data. The developer never sees your data.
+- **What is stored:** your matches and those of the players in them (Riot IDs, ranks, stats), your settings and a log, all only on your PC in `%APPDATA%\ValoScope\`.
+- **Connections:** the Riot Client and Riot's game servers (with your own login, like the game itself), valorant-api.com for names and images, and GitHub to check for updates. These services see your IP address, as with any website.
+- **Delete everything:** close ValoScope and delete the folder `%APPDATA%\ValoScope\`. Copied diagnostics contain no names, IDs or user paths.
 
 ### Troubleshooting
 
@@ -307,7 +316,16 @@ ValoScope isn't endorsed by Riot Games and doesn't reflect the views or opinions
 - Jeder sieht nur sein eigenes Konto: ValoScope nutzt den Riot Client, der auf diesem PC angemeldet ist. Es wird nichts hochgeladen.
 - **Streamer-Modus wird respektiert.** Bei Spielern im Incognito-Modus werden kein Name, kein Peak und keine Historie geladen, und sie werden nicht gescoutet. Angezeigt wird nur der aktuelle Rang, wie im Spiel.
 - In alten Scoreboards erscheinen Namen nur für dich, deine Party und Spieler, die ValoScope live ohne Streamer-Modus gesehen hat. Alle anderen werden mit ihrem Agenten angezeigt.
-- Der Server lauscht nur auf `127.0.0.1` und ist nicht aus dem Netzwerk erreichbar.
+- Der Server lauscht nur auf `127.0.0.1` und ist nicht aus dem Netzwerk erreichbar. Anfragen unter einem anderen Namen lehnt er ab, damit Webseiten im Browser ihn nicht auslesen können.
+- **Live-Funktionen sind standardmäßig aus und auf eigenes Risiko.** Gegner-Scouting, abgeleitete Gegner-Partys und das Overlay zeigen dir live Infos über andere Spieler. Riots Entwicklerregeln erlauben das Drittanbieter-Tools offiziell nicht; ähnliche Tools wie VRY duldet Riot bisher, eine Garantie gegen eine Sperre gibt es aber nicht. ValoScope lässt dich das einmal bestätigen, bevor du eine davon einschaltest. Statistik, Rückblick, Tode, Utility-Analyse und Coach dienen der Auswertung nach dem Match.
+- ValoScope ist bei Riot Games weder registriert noch von Riot genehmigt.
+
+### Datenschutz
+
+- **Kein Server, kein Tracking.** ValoScope hat keinen eigenen Server und sendet keine Nutzungsdaten. Der Entwickler sieht deine Daten nie.
+- **Was gespeichert wird:** deine Matches und die der Spieler darin (Riot IDs, Ränge, Statistiken), deine Einstellungen und ein Log, alles nur auf deinem PC unter `%APPDATA%\ValoScope\`.
+- **Verbindungen:** der Riot Client und Riots Spielserver (mit deiner eigenen Anmeldung, wie das Spiel selbst), valorant-api.com für Namen und Bilder sowie GitHub für die Update-Prüfung. Diese Dienste sehen wie bei jeder Webseite deine IP-Adresse.
+- **Alles löschen:** ValoScope schließen und den Ordner `%APPDATA%\ValoScope\` löschen. Die kopierte Diagnose enthält keine Namen, IDs oder Benutzerpfade.
 
 ### Wenn etwas nicht klappt
 

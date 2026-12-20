@@ -167,6 +167,34 @@ function bindTips(root) {
 }
 function openModal(html) { $("#modal-body").innerHTML = html; $("#modal").classList.remove("hidden"); bindTips($("#modal-body")); }
 function closeModal() { $("#modal").classList.add("hidden"); }
+
+// Hinweis vor Live-Funktionen mit Risiko (Gegner-Scouting, Gegner-Partys, Overlay); einmal bestätigen reicht
+function riskConfirm() {
+  if (S.config?.risk_ack) return Promise.resolve(true);
+  return new Promise((done) => {
+    const d = document.createElement("div");
+    d.className = "confirm";
+    d.innerHTML = `<div class="confirm-box" role="dialog" aria-modal="true" aria-labelledby="risk-h">
+      <h3 id="risk-h">${t("Auf eigenes Risiko")}</h3>
+      <p>${t("Diese Funktion zeigt dir live Infos über andere Spieler. Riots Regeln erlauben das Drittanbieter-Tools offiziell nicht. Ähnliche Tools wie VRY duldet Riot bisher, eine Garantie gegen eine Sperre gibt es aber nicht.")}</p>
+      <div class="confirm-actions"><button class="btn ghost" data-v="0">${t("Abbrechen")}</button><button class="btn primary" data-v="1">${t("Einschalten")}</button></div></div>`;
+    const finish = async (ok) => {
+      d.remove();
+      document.removeEventListener("keydown", onKey);
+      if (ok) {
+        try { await post("config", { risk_ack: true }); } catch (e) { /* trotzdem fortfahren */ }
+        if (S.config) S.config.risk_ack = true;
+      }
+      done(ok);
+    };
+    const onKey = (e) => { if (e.key === "Escape") finish(false); };
+    d.addEventListener("click", (e) => { if (e.target === d) finish(false); const b = e.target.closest("[data-v]"); if (b) finish(b.dataset.v === "1"); });
+    document.addEventListener("keydown", onKey);
+    document.body.appendChild(d);
+    d.querySelector("[data-v='0']").focus();
+  });
+}
+const RISKY = new Set(["scout_enemies", "infer_enemy_parties"]);
 const kpi = (label, value, hint = "", trend = "") => `<div class="kpi" data-a><div class="label">${label}</div><div class="value num">${value}</div>${hint ? `<div class="hint">${hint}</div>` : ""}${trend ? `<div class="trend">${trend}</div>` : ""}</div>`;
 const cardHead = (title, hint = "", end = "") => `<div class="card-head"><h3>${title}</h3>${hint ? `<span class="hint">${hint}</span>` : ""}${end ? `<div class="end">${end}</div>` : ""}</div>`;
 const seg = (id, options, active) => `<div class="seg" id="${id}">${options.map(([k, l]) => `<button data-v="${k}" class="${k === active ? "active" : ""}">${l}</button>`).join("")}</div>`;
@@ -1352,6 +1380,8 @@ async function renderSettings() {
         <label class="switch"><input type="checkbox" data-k="show_prediction" ${c.show_prediction !== false ? "checked" : ""}><span></span></label></div>
       <div class="setting"><div><div>${t("Gegner-Scouting")}</div><div class="desc">${t("Lädt im laufenden Match die letzten Matches jedes Gegners und zeigt Stärken und Schwächen. Braucht etwa eine Minute und viele Anfragen an Riot. Spieler im Streamer-Modus werden nicht analysiert.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="scout_enemies" ${c.scout_enemies ? "checked" : ""}><span></span></label></div>
+      <div class="setting"><div><div>${t("Gegner-Partys ableiten")}</div><div class="desc">${t("Erkennt Gegner-Partys, die der Riot Client nicht anzeigt, über ihr letztes gemeinsames Match. Partys im eigenen Team werden immer erkannt.")}</div></div>
+        <label class="switch"><input type="checkbox" data-k="infer_enemy_parties" ${c.infer_enemy_parties ? "checked" : ""}><span></span></label></div>
       <div class="setting"><div><div>${t("Eigenes Team scouten")}</div><div class="desc">${t("Analysiert auch deine Mitspieler, schon in der Agentenauswahl: Stärken, auf die ihr setzen könnt, und Schwachstellen, die ihr abdecken solltet.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="scout_team" ${c.scout_team ? "checked" : ""}><span></span></label></div>
       <div class="setting"><div><div>${t("Matches pro Gegner")}</div><div class="desc">${t("Mehr Matches = verlässlichere Hinweise, aber längere Ladezeit (3 bis 10)")}</div></div>
@@ -1373,12 +1403,14 @@ async function renderSettings() {
       <div class="setting"><div><div>${t("Beim Start nach Updates suchen")}</div><div class="desc">${t("Fragt bei GitHub die neueste Version ab. Installiert wird nur, wenn du es bestätigst.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="update_check" ${c.update_check !== false ? "checked" : ""}><span></span></label></div>
       <div class="legal">${t("ValoScope nutzt wie VALORANT-rank-yoinker die lokale Riot-Client-API und inoffizielle Riot-Endpunkte. Es liest keinen Spielspeicher und verändert nichts am Spiel. Riot unterstützt das nicht offiziell, die Nutzung erfolgt auf eigenes Risiko. Spieler im Streamer-Modus bleiben anonym.")}</div>
+      <div class="legal">${t("Nicht von Riot genehmigt. Live-Funktionen nutzt du auf eigenes Risiko.")}</div>
       <div class="legal faint">${t("ValoScope ist nicht von Riot Games unterstützt und gibt nicht die Ansichten von Riot Games oder von an der Produktion oder Verwaltung von Riot-Games-Eigentum beteiligten Personen wieder. Riot Games und alle zugehörigen Eigentumsrechte sind Marken oder eingetragene Marken von Riot Games, Inc.")}</div>
       <div class="legal faint">${t("Freie Software unter der GNU GPL v3.")}${u.repo ? ` <a href="https://github.com/${esc(u.repo)}" target="_blank" rel="noopener">github.com/${esc(u.repo)}</a>` : ""}</div>
     </div>
   </div>`;
   $$("[data-k]").forEach((inp) => inp.addEventListener("change", async () => {
     const val = inp.type === "checkbox" ? inp.checked : inp.type === "number" ? +inp.value : inp.value;
+    if (val === true && RISKY.has(inp.dataset.k) && !(await riskConfirm())) { inp.checked = false; return; }
     await post("config", { [inp.dataset.k]: val });
     if (S.config) S.config[inp.dataset.k] = val;
     if (inp.dataset.k === "ui_language") setLanguage(val);
@@ -1535,6 +1567,7 @@ document.fonts?.ready.then(() => { moveInk(); movePill(); });
 // ================================================================== Overlay (kleines Fenster)
 const IS_OVERLAY = new URLSearchParams(location.search).has("overlay");
 async function toggleOverlay() {
+  if (!(await riskConfirm())) return;
   let r = null;
   try { r = await post("overlay"); } catch (e) { r = null; }
   if (!r || r.mode === "browser") window.open("/?overlay=1", "valoscope-overlay", "width=460,height=560");

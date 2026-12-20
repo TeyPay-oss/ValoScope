@@ -313,7 +313,9 @@ class Service:
             if self._live_key != key:
                 return
             live_players = {p["puuid"]: p for p in self.live.get("players", [])}
-        cands = [p for p in players if live_players.get(p["puuid"], {}).get("party") is None and not p["hidden"]]
+        enemies_ok = self.config.get("infer_enemy_parties", False)
+        cands = [p for p in players if live_players.get(p["puuid"], {}).get("party") is None and not p["hidden"]
+                 and (enemies_ok or live_players.get(p["puuid"], {}).get("side") != "enemy")]
         if len(cands) < 2:
             return
         last = {}

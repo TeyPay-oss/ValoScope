@@ -30,6 +30,8 @@ DEFAULT_CONFIG = {
     "replay_folder": "",          # leer = %LOCALAPPDATA%\\VALORANT\\Saved\\Demos
     "ui_language": "de",          # de, en, fr, ru – Oberfläche, Hinweise und Agenten-/Map-Namen
     "scout_enemies": False,       # Gegner-Scouting im Live-Match (lädt die letzten Matches der Gegner)
+    "infer_enemy_parties": False, # Gegner-Partys aus dem letzten gemeinsamen Match ableiten
+    "risk_ack": False,            # Hinweis zu den Live-Funktionen bestätigt
     "show_prediction": True,      # Siegchance im Live-Match anzeigen
     "scout_team": False,          # auch das eigene Team scouten (startet schon in der Agentenauswahl)
     "scout_matches": 6,           # wie viele Matches pro Gegner (3–10)
@@ -69,6 +71,10 @@ def main() -> None:
     if os.path.exists(cfg_path):
         with open(cfg_path, encoding="utf8") as f:
             config.update(json.load(f))
+    # Live-Funktionen nur nach bestätigtem Hinweis: ältere Versionen haben ohne Hinweis eingeschaltet
+    if not config.get("risk_ack"):
+        config["scout_enemies"] = False
+        config["infer_enemy_parties"] = False
 
     def save_config(c):
         with open(cfg_path, "w", encoding="utf8") as f:
