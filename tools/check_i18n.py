@@ -32,6 +32,8 @@ def frontend_keys():
     keys |= set(re.findall(r':\s*"([^"]+)"', upd))
     cat = re.search(r"const CAT = \{(.*?)\};", app).group(1)
     keys |= set(re.findall(r'"([^"]+)"', cat)) - {"ability", "spike", "melee", "other"}
+    gloss = re.search(r"const GLOSSARY = \{(.*?)\};", app, re.S).group(1)
+    keys |= set(re.findall(r':\s*"([^"]+)"', gloss))   # Erklärungen (die Schlüssel sind bereits übersetzte Labels)
     html = open(os.path.join(ROOT, "web", "index.html"), encoding="utf8").read()
     keys |= {m.strip() for m in re.findall(r"data-i18n>([^<]+)<", html)}
     keys |= set(re.findall(r'data-i18n-title="([^"]+)"', html))

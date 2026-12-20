@@ -75,6 +75,7 @@ function countUps(root) {
 }
 function finishRender() {
   const v = view();
+  glossify(v);
   if (S.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     v.classList.remove("anim");
     void v.offsetWidth;
@@ -165,7 +166,48 @@ function bindTips(root) {
     n.addEventListener("mouseleave", () => tooltip(null));
   });
 }
-function openModal(html) { $("#modal-body").innerHTML = html; $("#modal").classList.remove("hidden"); bindTips($("#modal-body")); }
+// ---------------------------------------------------------------- Glossar für Abkürzungen
+// Beschriftung (deutscher Schlüssel, angezeigt wird die Übersetzung) -> Erklärung beim Hovern
+const GLOSSARY = {
+  "K/D": "Kills pro Tod. Über 1 heißt: mehr Kills als Tode.",
+  "K/D/A": "Kills, Tode und Assists in diesem Match.",
+  "ACS": "Average Combat Score: Punkte pro Runde für Kills, Schaden, Assists und Multi-Kills. Valorants Maß für den Einfluss pro Runde.",
+  "ADR": "Average Damage per Round: durchschnittlicher Schaden pro Runde.",
+  "HS%": "Headshot-Quote: Anteil deiner Treffer, die den Kopf trafen.",
+  "HS %": "Headshot-Quote: Anteil deiner Treffer, die den Kopf trafen.",
+  "KAST": "Anteil der Runden, in denen du einen Kill, einen Assist, überlebt oder einen getradeten Tod hattest.",
+  "FK": "First Kills: Runden, in denen du den ersten Kill der Runde gemacht hast.",
+  "FD": "First Deaths: Runden, in denen du als Erster gestorben bist.",
+  "First Kills": "Runden, in denen du den ersten Kill der Runde gemacht hast.",
+  "First Deaths": "Runden, in denen du als Erster gestorben bist.",
+  "3K+": "Runden mit drei oder mehr Kills.",
+  "Multi-Kills": "Runden mit drei oder mehr Kills.",
+  "Aces": "Runden, in denen du alle fünf Gegner getötet hast.",
+  "RR": "Rank Rating: Punkte innerhalb deines Rangs. Bei 100 RR steigst du auf.",
+  "WR": "Winrate: Anteil gewonnener Matches.",
+  "Act-WR": "Winrate im aktuellen Act.",
+  "Act": "Abschnitt einer Valorant-Season von etwa zwei Monaten. Ränge werden pro Act gewertet.",
+  "Peak": "Höchster Rang, den der Spieler je erreicht hat.",
+};
+const GLOSS_SEL = "th, .kpi .label, .lbl, .stat-line > span, .rc-row .lbl";
+function glossify(root) {
+  if (!root) return;
+  const shown = {};
+  for (const [k, v] of Object.entries(GLOSSARY)) shown[t(k)] = v;
+  $$(GLOSS_SEL, root).forEach((el) => {
+    if (el.dataset.tip || el._gloss) return;
+    const first = el.firstChild;
+    const label = (first && first.nodeType === 3 ? first.textContent : el.textContent).trim().replace(/:$/, "");
+    const key = Object.keys(shown).find((k) => k === label) || (label.startsWith("Ø ") ? "Ø" : null);
+    if (!key) return;
+    el._gloss = true;
+    el.dataset.tip = key === "Ø" ? esc(t("Ø steht für Durchschnitt.")) : `<b>${esc(label)}</b><br>${esc(t(shown[key]))}`;
+    el.classList.add("abbr");
+  });
+  bindTips(root);
+}
+
+function openModal(html) { $("#modal-body").innerHTML = html; $("#modal").classList.remove("hidden"); glossify($("#modal-body")); }
 function closeModal() { $("#modal").classList.add("hidden"); }
 
 // Hinweis vor Live-Funktionen mit Risiko (Gegner-Scouting, Gegner-Partys, Overlay); einmal bestätigen reicht

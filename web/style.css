@@ -724,3 +724,6 @@ body.overlay { font-size: 14px; }
 .confirm-box h3 { margin: 0 0 10px; font-family: var(--display); font-size: 20px; }
 .confirm-box p { margin: 0; color: var(--text-secondary); line-height: 1.5; font-size: 15px; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+
+/* ---------------------------------------------------------------- Abkürzungen mit Erklärung */
+.abbr { text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; cursor: help; }
