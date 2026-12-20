@@ -20,7 +20,7 @@ from statistics import median
 from .deaths import attacking_team
 from .i18n import nf, tr
 
-VERSION = 8  # bei Änderungen an der Extraktion hochzählen -> Cache wird neu aufgebaut
+VERSION = 9  # bei Änderungen an der Extraktion hochzählen -> Cache wird neu aufgebaut
 
 # Codename im Spiel -> Anzeigename (Rückfall, wenn valorant-api.com keinen assetPath liefert)
 CODENAMES = {
@@ -70,6 +70,11 @@ KNOWN = [
     # Sova (Hunter)
     ("Hunter_4_ExplosiveBolt_Explosion", "damage"), ("Projectile_Hunter", None), ("Hunter_E_Drone_RevealDart", None),
     ("Hunter_E_Drone", "recon"), ("Hunter_Q_SonarPing", None), ("Hunter_Q_SonarBolt", "recon"),
+    # Skye (Guide): Guiding Light zählt am Wirkort (FlashSource), nicht zusätzlich am Geschoss
+    ("Projectile_Guide_E_HawkFlash", None), ("Guide_E_HawkFlash_FlashSource", "flash"),
+    ("Guide_Q_PossessableScout", "flash"), ("Guide_4_Heal_AOE", "heal"), ("Guide_X_Pack", "ult"),
+    # Cypher-Ultimate
+    ("Gumshoe_X_InterrogateHat", "ult"),
     # Miks (Iris)
     ("Iris_E_Smoke", "smoke"), ("Iris_X_SonicWave", "ult"), ("Thumper_ConcussPulse", None),
     ("Projectile_Thumper", None), ("Thumper_Concuss", "flash"), ("Thumper_Heal", "heal"),
@@ -82,10 +87,17 @@ KNOWN = [
     # Vyse (Nox)
     ("Projectile_Nox", None), ("Patch_Nox_BarbedWire", None), ("Nox_BarbedWire", "trap"),
     ("Nox_StealthingTrap_Flash", "trap"), ("Nox_WallTrap", "trap"), ("Nox_Wall", "wall"), ("Nox_DisarmPulse", "ult"),
-    # Paprika (neuer Agent)
+    # Hush (Paprika): Displacement zählt am Sog-Bereich (Wirkort), Flow (PullBlast) ist der Bewegungs-Anker
     ("Paprika_X_ForceModuleProxy", None), ("Paprika_X_ForceProxyManager", None), ("Paprika_X_FullBendPop", None),
-    ("Paprika_E_RedirectPullArea", None), ("Paprika_X_LevitateZone", "ult"), ("Paprika_4_PullBlast", "flash"),
-    ("Paprika_E_RedirectPull", "flash"), ("Paprika_Q_RedirectFlash", "flash"),
+    ("Paprika_E_RedirectPullArea", "flash"), ("Projectile_Paprika_E_RedirectPull", None),
+    ("Paprika_X_LevitateZone", "ult"), ("Paprika_4_PullBlast", "move"), ("Paprika_Q_RedirectFlash", "flash"),
+    # Iso (Sequoia): Orbs gehören zum Passiv
+    ("Sequoia_Q_FragileMissile_TrajectoryWarning", None), ("Projectile_Sequoia_Q_FragileMissile", "flash"),
+    ("Sequoia_E_Orb", None), ("Sequoia_E_Shield", "other"), ("Sequoia_4_MovingCover", "wall"),
+    ("Sequoia_X_LineCapture", "ult"),
+    # Neon (Sprinter): Relay Bolt explodiert zweimal (wird unten zusammengefasst), Fast Lane = Wände
+    ("Projectile_Sprinter", None), ("Projectile_Neon", None), ("Sprinter_Q_ElectricSphere", "flash"),
+    ("Sprinter_4_Tunnel", "wall"),
     # Phoenix
     ("Phoenix_Q_FlameWall_ThroughWall", None), ("Phoenix_Q_FlameWallManager", "wall"), ("Phoenix_X_ResTarget", "ult"),
     ("Projectile_Phoenix_4_Molotov", None), ("Patch_Phoenix_MolotovFire", "damage"), ("Phoenix_E_FlareCurve", "flash"),
@@ -95,7 +107,7 @@ KNOWN = [
     # Clove (Smonk): auch Smokes nach dem eigenen Tod (PDS) zählen
     ("Projectile_Smonk", None), ("Smonk_NewSmoke", "smoke"), ("Smonk_Q_DecayExplosion", "damage"),
     # Yoru (Stealth)
-    ("Stealth_4_Decoy", "other"), ("Stealth_E_TeleporterMoving", "move"), ("Stealth_Q_BounceFlash", "flash"),
+    ("Stealth_4_Decoy", "other"), ("Stealth_E_TeleporterMoving", "move"), ("Stealth_E_TeleporterStationary", "move"), ("Stealth_Q_BounceFlash", "flash"),
     # Waylay (Terra)
     ("Projectile_Terra", None), ("Terra_C_TimeSlowGrenade_Explosion", "slow"),
     ("Terra_E_RewindTime_RewindTarget", "move"), ("Terra_X_DelayedBeam", "ult"),
@@ -142,11 +154,31 @@ SLOTS = {
     "Hunter_4_ExplosiveBolt_Explosion": "Ability1",
     "Hunter_E_Drone": "Grenade",
     "Hunter_Q_SonarBolt": "Ability2",
+    "Iris_E_Smoke": "Ability2",
+    "Thumper_Concuss": "Grenade",
+    "Thumper_Heal": "Grenade",
     "Iris_X_SonicWave": "Ultimate",
+    "Guide_E_HawkFlash_FlashSource": "Ability2",
+    "Guide_Q_PossessableScout": "Ability1",
+    "Guide_4_Heal_AOE": "Grenade",
+    "Guide_X_Pack": "Ultimate",
+    "Gumshoe_X_InterrogateHat": "Ultimate",
+    "Paprika_Q_RedirectFlash": "Ability1",
+    "Paprika_E_RedirectPullArea": "Ability2",
+    "Paprika_4_PullBlast": "Grenade",
+    "Projectile_Sequoia_Q_FragileMissile": "Ability1",
+    "Sequoia_E_Shield": "Ability2",
+    "Sequoia_4_MovingCover": "Grenade",
+    "Sequoia_X_LineCapture": "Ultimate",
+    "Sprinter_Q_ElectricSphere": "Ability1",
+    "Sprinter_4_Tunnel": "Grenade",
     "Killjoy_4_BeeSwarm_Damage": "Grenade",
     "Killjoy_X_Bomb": "Ultimate",
     "Killjoy_E_Turret": "Ability2",
     "Killjoy_Q_StealthAlarmbot": "Ability1",
+    "Mage_Q_WallManager": "Ability1",
+    "Mage_E_WorldSmoke": "Ability2",
+    "Mage_4_SplashGrenade": "Grenade",
     "Mage_X_TidalWave": "Ultimate",
     "Nox_BarbedWire": "Grenade",
     "Nox_StealthingTrap_Flash": "Ability2",
@@ -166,6 +198,7 @@ SLOTS = {
     "Smonk_Q_DecayExplosion": "Ability1",
     "Stealth_4_Decoy": "Grenade",
     "Stealth_E_TeleporterMoving": "Ability2",
+    "Stealth_E_TeleporterStationary": "Ability2",
     "Stealth_Q_BounceFlash": "Ability1",
     "Terra_C_TimeSlowGrenade_Explosion": "Grenade",
     "Terra_E_RewindTime_RewindTarget": "Ability2",
@@ -179,11 +212,11 @@ SLOTS = {
     "Wraith_X_GlobalTeleport": "Ultimate",
     "Wushu_4_SmokeZone": "Grenade",
 }
-KNOWN_CODES = {"AggroBot", "BountyHunter", "Breach", "Cashew", "Clay", "Deadeye", "Gumshoe", "Hunter", "Iris",
+KNOWN_CODES = {"AggroBot", "BountyHunter", "Breach", "Cashew", "Clay", "Deadeye", "Guide", "Gumshoe", "Hunter", "Iris",
                "Killjoy", "Mage", "Nox", "Paprika", "Phoenix", "Sarge", "Smonk", "Stealth", "Terra", "Thorne",
-               "Vampire", "Wraith", "Wushu"}
+               "Vampire", "Wraith", "Wushu", "Sequoia", "Sprinter"}
 
-# Rückfall für Agenten ohne geprüfte Tabelle (Astra, Viper, Skye, KAY/O, Neon, Iso, Deadlock …)
+# Rückfall für Agenten ohne geprüfte Tabelle (Astra, Viper, KAY/O, Deadlock, Veto …)
 SKIP = ("Manager_", "Segment", "Reclaim", "TrajectoryWarning", "ForObservers", "SonarPing", "RedirectPullArea",
         "Chunk", "Shockwave", "Secondary", "Spawner", "_Dart_", "Arming", "Proxy")
 PROJECTILE_OK = ("Flash", "Flare", "Nearsight", "Rocket")
@@ -200,7 +233,8 @@ RULES = [
     ("damage", ("Molotov", "Explosive", "Explosion", "Damage", "Grenade", "Snakebite", "Acid", "Mortar")),
 ]
 # Objekte, deren Startposition der Ort des Werfers ist (Projektile, losgeschickte Pawns), nicht der Wirkort
-CASTER_POS = ("Projectile_", "Drone", "WolfHound", "SeekerNade", "Boomba", "Spider", "Decoy", "RollyPolly")
+CASTER_POS = ("Projectile_", "Drone", "WolfHound", "SeekerNade", "Boomba", "Spider", "Decoy", "RollyPolly",
+              "PossessableScout", "Guide_X_Pack", "Sequoia_E_Shield")
 # Kategorien mit Wirkungsprüfung: (Zeitfenster s nach dem Einsatz, Radius in Einheiten); None = Standzeit
 RATED = {"flash": (4.0, 2500), "recon": (7.0, 2500), "damage": (6.0, 1200), "slow": (6.0, 1500),
          "trap": (None, 1500)}
@@ -328,8 +362,10 @@ def extract(path: str) -> dict:
         for prev in reversed(util[-12:]):
             if u["t"] - prev["t"] > 1.0:
                 break
+            # Neons Relay Bolt explodiert zweimal kurz nacheinander an verschiedenen Stellen
+            reach = 1500 if "ElectricSphere" in u["obj"] else 600
             if prev["obj"] == u["obj"] and \
-                    math.hypot(prev["x"] - u["x"], prev["y"] - u["y"]) < 600:
+                    math.hypot(prev["x"] - u["x"], prev["y"] - u["y"]) < reach:
                 dup = prev
                 break
         if dup:
