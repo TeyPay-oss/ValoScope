@@ -50,7 +50,7 @@ def frontend_dict():
 
 def backend_keys():
     keys = set()
-    for fn in ("coach.py", "deaths.py", "service.py", "riot.py", "i18n.py", "utility.py", "scout.py", "prediction.py", "insights.py"):
+    for fn in ("coach.py", "deaths.py", "service.py", "riot.py", "i18n.py", "utility.py", "scout.py", "prediction.py", "insights.py", "progress.py"):
         tree = ast.parse(open(os.path.join(ROOT, "valoscope", fn), encoding="utf8").read())
         for node in ast.walk(tree):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
@@ -64,7 +64,11 @@ def backend_keys():
             if isinstance(node, ast.Assign) and any(getattr(t, "attr", "") == "status_msg" for t in node.targets):
                 if isinstance(node.value, ast.Constant):
                     keys.add(node.value.value)
-    from valoscope import coach, deaths, i18n, utility
+    from valoscope import coach, deaths, i18n, progress, utility
+    keys |= {x for pair in progress.TEXT.values() for x in pair} | set(progress.REASON.values())
+    keys |= {m[0] for m in progress.METRICS.values() if m[0] not in ("ACS", "K/D", "ADR", "KAST")}
+    keys |= {"{name} weiter ausbauen", "Ziel: im Schnitt mindestens {v} über die nächsten {n} Matches",
+             "Ziel: im Schnitt höchstens {v} über die nächsten {n} Matches"}
     keys |= set(utility.CAT_LABEL.values())
     keys |= set(coach.ROLE_FOCUS.values()) | {c[1] for c in coach.COMPARE if c[1] not in ("ACS", "K/D", "ADR", "KAST")}
     keys |= {b[2] for b in deaths.DIST_BUCKETS + deaths.TIME_BUCKETS}

@@ -102,6 +102,8 @@ def make_server(service, web_dir: str, config: dict, save_config, port: int = 0,
                                                       q.get("agent", ""), q.get("match", "")))
                 if u.path == "/api/deaths":
                     return self._json(service.deaths(q.get("queue", "all"), int(q.get("limit", 50)), q.get("match", "")))
+                if u.path == "/api/progress":
+                    return self._json(service.progress(q.get("queue", "all"), int(q.get("limit", 50))))
                 if u.path == "/api/fame":
                     return self._json(service.fame(q.get("queue", "all"), q.get("scope", "me")))
                 if u.path == "/api/teammates":
@@ -143,6 +145,10 @@ def make_server(service, web_dir: str, config: dict, save_config, port: int = 0,
                 return self._json({"mode": "window", "open": overlay()})
             if u.path == "/api/diagnose":   # POST, damit nur die eigene Oberfläche das Log lesen kann
                 return self._json({"text": service.diagnose()})
+            if u.path == "/api/task":
+                if body.get("action") == "skip":
+                    return self._json(service.skip_task(int(body.get("id") or 0)))
+                return self.send_error(400)
             if u.path == "/api/sync":
                 service.sync_history_async(older=bool(body.get("older")))
                 return self._json({"ok": True})

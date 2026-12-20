@@ -604,6 +604,10 @@ class Service:
         finally:
             self.sync_info.update(running=False, last=now_ms(), new=new, found=found)
             self.log(f"History-Sync fertig: {new} neue Matches")
+            try:
+                self.update_tasks()
+            except Exception:
+                self.log("Fehler bei den Aufgaben:\n" + traceback.format_exc())
 
     # ================================================================ Statistiken
     def stats(self, queue: str = "all", limit: int = 50) -> dict:
@@ -1223,6 +1227,141 @@ class Service:
         n_mates = len({r["puuid"] for r in rows if r["puuid"] != me})
         return {"scope": scope, "games": len({r["match_id"] for r in mine}), "mates": n_mates, "categories": cats}
 
+    # ================================================================ Entwicklung & Aufgaben
+    _task_lock = threading.Lock()
+
+    def _dev_rows(self, queue: str = "all") -> list[dict]:
+        """Meine abgeschlossenen, vollen Matches, alt → neu."""
+        from .progress import MIN_ROUNDS
+        qf, qa = ("", []) if queue == "all" else (" AND m.queue = ?", [queue])
+        return self.db.q("SELECT mp.*, m.start_ms, m.map_id, m.queue, m.score_red, m.score_blue"
+                         " FROM match_players mp JOIN matches m USING(match_id)"
+                         f" WHERE mp.puuid = ? AND m.completed = 1 AND mp.rounds >= ?{qf} ORDER BY m.start_ms",
+                         [self.client.puuid, MIN_ROUNDS] + qa)
+
+    def _lobby_sums(self, rows: list[dict]) -> dict:
+        """Summen aller anderen Spieler je Match (beide Teams) – der Maßstab für "deine Lobbys"."""
+        from .progress import add, empty_sums
+        ids = [r["match_id"] for r in rows]
+        out = {}
+        for i in range(0, len(ids), 400):
+            chunk = ids[i:i + 400]
+            for r in self.db.q(f"SELECT * FROM match_players WHERE puuid <> ? AND match_id IN ({','.join('?' * len(chunk))})",
+                               [self.client.puuid] + chunk):
+                add(out.setdefault(r["match_id"], empty_sums()), r)
+        return out
+
+    def update_tasks(self) -> None:
+        """Laufende Aufgaben abrechnen und bis zu drei aktive Aufgaben bereithalten."""
+        me = self.client.puuid
+        if not me:
+            return
+        with self._task_lock:
+            rows = self._dev_rows()
+            if self.demo and not self.db.one("SELECT 1 AS x FROM tasks WHERE puuid = ?", (me,)) and len(rows) >= 25:
+                # Demo: Aufgaben in die Vergangenheit legen, damit Fortschritt und Verlauf etwas zeigen
+                self._make_tasks(rows[:-13], rows[-13]["start_ms"] - 1)
+                self._settle_tasks(rows)
+                self._make_tasks(rows[:-3], rows[-3]["start_ms"] - 1)
+            self._settle_tasks(rows)
+            self._make_tasks(rows, now_ms())
+
+    def _settle_tasks(self, rows: list[dict]) -> None:
+        from .progress import met, pool, value
+        for t in self.db.q("SELECT * FROM tasks WHERE puuid = ? AND status = 'active'", (self.client.puuid,)):
+            done = [r for r in rows if r["start_ms"] > t["created_ms"]][:t["need"]]
+            if len(done) >= t["need"]:
+                v = value(t["metric"], pool(done))
+                self.db.finish_task(t["id"], "done" if met(t["metric"], v, t["target"]) else "failed",
+                                    done[-1]["start_ms"], v)
+
+    def _make_tasks(self, rows: list[dict], created_ms: int) -> None:
+        from .progress import MAX_TASKS, MIN_DATA, RECENT, BEFORE, TASK_MATCHES, candidates, strength, summary
+        me = self.client.puuid
+        active = self.db.q("SELECT metric FROM tasks WHERE puuid = ? AND status = 'active'", (me,))
+        free = MAX_TASKS - len(active)
+        if free <= 0 or len(rows) < MIN_DATA:
+            return
+        skip = {a["metric"] for a in active}
+        # Übersprungene Aufgaben ruhen 5 Matches lang
+        for t in self.db.q("SELECT metric, finished_ms FROM tasks WHERE puuid = ? AND status = 'skipped'", (me,)):
+            if sum(1 for r in rows if r["start_ms"] > (t["finished_ms"] or 0)) < TASK_MATCHES:
+                skip.add(t["metric"])
+        recent = rows[-(RECENT + BEFORE):]
+        summ = summary(recent, self._lobby_sums(recent[-RECENT:]))
+        picks = candidates(summ, skip)[:free]
+        if not picks and not active:
+            st = strength(summ, skip)
+            picks = [st] if st else []
+        for t in picks:
+            self.db.add_task(me, dict(t, before=t.get("before")), created_ms, TASK_MATCHES)
+
+    def skip_task(self, task_id: int) -> dict:
+        with self._task_lock:
+            self.db._exec("UPDATE tasks SET status = 'skipped', finished_ms = ? WHERE id = ? AND puuid = ? AND status = 'active'",
+                          (now_ms(), task_id, self.client.puuid))
+        self.update_tasks()
+        return {"ok": True}
+
+    def _task_view(self, t: dict, rows: list[dict]) -> dict:
+        from .progress import describe, fmt, met, pool, value
+        key = t["metric"]
+        counted = [r for r in rows if r["start_ms"] > t["created_ms"]][:t["need"]]
+        cur = value(key, pool(counted)) if counted else None
+        t2 = dict(t, before=t["prev"])
+        return dict(describe(t2, self.lang), id=t["id"], metric=key, status=t["status"], need=t["need"],
+                    target=t["target"], created_ms=t["created_ms"], finished_ms=t["finished_ms"],
+                    result_fmt=fmt(self.lang, key, t["result"]) if t["result"] is not None else None,
+                    current_fmt=fmt(self.lang, key, cur), on_track=met(key, cur, t["target"]) if cur is not None else None,
+                    games=[{"match_id": r["match_id"], "start_ms": r["start_ms"],
+                            "map": self.content.map(r["map_id"])["name"], "v": fmt(self.lang, key, value(key, pool([r]))),
+                            "hit": met(key, value(key, pool([r])), t["target"])} for r in counted])
+
+    def progress(self, queue: str = "all", limit: int = 50) -> dict:
+        from .progress import METRICS, ORDER, series, summary
+        me = self.client.puuid
+        if not me:
+            return {"empty": True}
+        try:
+            self.update_tasks()
+        except Exception:
+            self.log("Fehler bei den Aufgaben:\n" + traceback.format_exc())
+        all_rows = self._dev_rows()
+        tasks = self.db.q("SELECT * FROM tasks WHERE puuid = ? ORDER BY created_ms DESC, id DESC", (me,))
+        active = [self._task_view(t, all_rows) for t in sorted(tasks, key=lambda t: t["id"]) if t["status"] == "active"]
+        history = [self._task_view(t, all_rows) for t in tasks if t["status"] in ("done", "failed")]
+        rows = self._dev_rows(queue)[-max(limit, 10):]
+        if len(rows) < 3:
+            return {"empty": True, "tasks": active, "history": history[:8]}
+        lob = self._lobby_sums(rows)
+        meta = {k: {"name": tr(self.lang, METRICS[k][0]), "dec": METRICS[k][2], "unit": METRICS[k][3],
+                    "higher": METRICS[k][4]} for k in ORDER}
+        matches = []
+        for r in rows:
+            mine, other = (r["score_red"], r["score_blue"]) if r["team"] == "Red" else (r["score_blue"], r["score_red"])
+            matches.append({"match_id": r["match_id"], "start_ms": r["start_ms"], "won": r["won"],
+                            "map": self.content.map(r["map_id"])["name"], "agent": self.content.agent(r["agent"]),
+                            "score": f"{mine}:{other}"})
+        targets = {t["metric"]: t["target"] for t in active}
+        return {"matches": matches, "series": series(rows, lob), "summary": summary(rows, lob), "meta": meta,
+                "order": ORDER, "targets": targets, "tasks": active, "history": history[:8],
+                "done": sum(1 for t in tasks if t["status"] == "done"),
+                "finished": sum(1 for t in tasks if t["status"] in ("done", "failed"))}
+
+    def _recap_tasks(self, match_id: str) -> list[dict]:
+        """Aufgaben, für die dieses Match gezählt hat."""
+        rows = self._dev_rows()
+        out = []
+        for t in self.db.q("SELECT * FROM tasks WHERE puuid = ? AND status IN ('active','done','failed')", (self.client.puuid,)):
+            v = self._task_view(t, rows)
+            for i, g in enumerate(v["games"]):
+                if g["match_id"] == match_id:
+                    out.append({"title": v["title"], "metric_name": v["metric_name"], "v": g["v"], "hit": g["hit"],
+                                "k": i + 1, "need": v["need"], "target_fmt": v["target_fmt"],
+                                "status": v["status"] if i + 1 == v["need"] else "active",
+                                "result_fmt": v["result_fmt"]})
+        return out
+
     def recap(self, match_id: str = "") -> dict:
         from .insights import recap
         me = self.client.puuid
@@ -1248,6 +1387,12 @@ class Service:
         allmine = self.db.q(f"SELECT {cols} FROM match_players mp JOIN matches m USING(match_id)"
                             " WHERE mp.puuid = ? AND m.queue = ? AND m.completed = 1", (me, row["queue"]))
         out["fame"] = fame_for_match(row, allmine, self.lang)
+        try:
+            self.update_tasks()
+            out["tasks"] = self._recap_tasks(row["match_id"])
+        except Exception:
+            self.log("Fehler bei den Aufgaben:\n" + traceback.format_exc())
+            out["tasks"] = []
         out.update(match=summary, map_info=self.content.map(row["map_id"]),
                    rank_after=self.content.tier(rr["tier_after"]) if rr and rr["tier_after"] else None,
                    rr_after=rr["rr_after"] if rr else None, prediction=pred["ally"] if pred else None)

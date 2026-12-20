@@ -43,7 +43,7 @@ const EMPTY_ICON = `<svg width="56" height="56" viewBox="0 0 24 24" fill="none" 
 const SECTIONS = {
   live: {},
   profile: { subs: [["overview", "Übersicht"], ["matches", "Matches"], ["mates", "Mitspieler"], ["fame", "Ruhmeshalle"]] },
-  analysis: { subs: [["coach", "Coach"], ["deaths", "Tode"], ["utility", "Utility"], ["predictions", "Siegchance"]] },
+  analysis: { subs: [["coach", "Coach"], ["progress", "Entwicklung"], ["deaths", "Tode"], ["utility", "Utility"], ["predictions", "Siegchance"]] },
   settings: {},
 };
 const S = {
@@ -52,7 +52,7 @@ const S = {
   queue: "competitive", limit: 50, queues: [], statsCache: null,
   liveKey: null, liveSeen: new Set(),
   deathMatch: "", deathMap: null, deathMode: "deaths", deathChart: "dist",
-  coachAgent: "", breakdown: "map", rrScope: "act", fameScope: "me",
+  coachAgent: "", breakdown: "map", rrScope: "act", fameScope: "me", devMetric: "hs",
   utilAgent: "", utilMatch: "", utilMap: null, utilRound: 0, utilEnemy: false, utilTimer: null,
   utilHide: new Set(["move"]), utilKills: true,
 };
@@ -320,7 +320,7 @@ async function go(section, sub) {
 }
 async function render() {
   if (!S.animate) view().classList.remove("anim");
-  const fn = { live: renderLive, overview: renderOverview, matches: renderMatches, mates: renderMates, fame: renderFame, coach: renderCoach, deaths: renderDeaths, utility: renderUtility, predictions: renderPredictions, settings: renderSettings }[pageKey()];
+  const fn = { live: renderLive, overview: renderOverview, matches: renderMatches, mates: renderMates, fame: renderFame, coach: renderCoach, progress: renderProgress, deaths: renderDeaths, utility: renderUtility, predictions: renderPredictions, settings: renderSettings }[pageKey()];
   await fn();
 }
 
@@ -658,12 +658,14 @@ function recapView(rc) {
       <div class="card" data-a>${cardHead(t("Highlights"))}${hl}
         <div class="rc-tip"><div class="lbl">${t("Fürs nächste Match")}</div>${esc(rc.tip)}</div>
         ${recapFame(rc.fame)}
+        ${recapTasks(rc.tasks)}
         <div class="rc-actions"><button class="btn" id="rc-share">${t("Als Bild kopieren")}</button><button class="btn ghost" id="rc-detail">${t("Match-Details")}</button><span class="sync-msg" id="rc-msg"></span></div></div>
     </div></div>`;
 }
 function bindRecap(root, rc) {
   $("#rc-detail", root)?.addEventListener("click", () => showMatch(rc.match.match_id));
   $("#rc-fame-go", root)?.addEventListener("click", () => go("profile", "fame"));
+  $("#rc-tasks-go", root)?.addEventListener("click", () => go("analysis", "progress"));
   $("#rc-share", root)?.addEventListener("click", async (e) => {
     const m = rc.match;
     const c = await shareCard({
@@ -1449,6 +1451,126 @@ function trendChart(trend) {
   return `<div class="legend" style="margin-bottom:6px"><span><i style="background:var(--win)"></i>${t("Sieg")}</span><span><i style="background:var(--loss)"></i>${t("Niederlage")}</span><span><i style="background:var(--signal);height:3px"></i>${t("Schnitt der letzten 5")}</span></div>
     <svg viewBox="0 0 ${W} ${H}" class="chart"><g class="axis">${g}</g><path d="${path}" fill="none" stroke="var(--signal)" stroke-width="2" pathLength="1" class="draw"/>${dots}</svg>`;
 }
+// ================================================================== Analyse: Entwicklung & Aufgaben
+const devVal = (m, v) => (v === null || v === undefined ? "–" : fmt(v, m.dec) + m.unit);
+function taskCard(tk) {
+  const pips = Array.from({ length: tk.need }, (_, i) => {
+    const g = tk.games[i];
+    return g ? `<span class="pip ${g.hit ? "hit" : "miss"}" data-tip="${esc(`${g.map}, ${dateShort(g.start_ms)}: ${g.v}`)}"></span>` : `<span class="pip"></span>`;
+  }).join("");
+  const n = tk.games.length;
+  return `<div class="task" data-a>
+    <div class="task-top"><h4>${esc(tk.title)}</h4><button class="link-btn task-skip" data-skip="${tk.id}">${t("Überspringen")}</button></div>
+    <p class="task-why">${esc(tk.reason)}</p>
+    <p class="task-goal">${esc(tk.goal)}</p>
+    <p class="task-tip">${esc(tk.tip)}</p>
+    <div class="task-prog"><div class="pips">${pips}</div>
+      <span class="faint">${n ? t("{k} von {n} Matches, bisher {v}", { k: n, n: tk.need, v: esc(tk.current_fmt) }) : t("Startet mit deinem nächsten Match")}</span>
+      ${n ? `<span class="task-state ${tk.on_track ? "ok" : "behind"}">${tk.on_track ? t("auf Kurs") : t("noch unter dem Ziel")}</span>` : ""}</div>
+  </div>`;
+}
+function sparkline(pts, m, target) {
+  const W = 200, H = 44, vals = pts.map((p) => p.avg).filter((v) => v !== null);
+  if (vals.length < 2) return "";
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (target !== undefined) { lo = Math.min(lo, target); hi = Math.max(hi, target); }
+  if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
+  const x = (i) => 2 + (i * (W - 4)) / (pts.length - 1), y = (v) => 4 + (1 - (v - lo) / (hi - lo)) * (H - 8);
+  const d = pts.map((p, i) => (p.avg === null ? "" : `${i && pts[i - 1].avg !== null ? "L" : "M"}${x(i).toFixed(1)},${y(p.avg).toFixed(1)}`)).join("");
+  const tl = target !== undefined ? `<line x1="2" x2="${W - 2}" y1="${y(target)}" y2="${y(target)}" class="spark-target"/>` : "";
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="spark">${tl}<path d="${d}" fill="none" stroke="var(--signal)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+}
+function devTile(d, k) {
+  const m = d.meta[k], s = d.summary[k];
+  let delta = "";
+  if (s.recent !== null && s.before !== null) {
+    const diff = s.recent - s.before, good = m.higher ? diff >= 0 : diff <= 0;
+    delta = `<span class="delta ${Math.abs(diff) < Math.pow(10, -m.dec) ? "" : good ? "pos" : "neg"}">${diff > 0 ? "+" : ""}${fmt(diff, m.dec)}${m.unit}</span>`;
+  }
+  return `<button class="dev-tile ${S.devMetric === k ? "active" : ""}" data-metric="${k}" data-a>
+    <span class="lbl">${esc(m.name)}</span>
+    <span class="dev-val num">${devVal(m, s.recent)}</span>${delta}
+    ${sparkline(d.series[k], m, d.targets[k])}
+    <span class="faint dev-ref">${t("Lobby")} ${devVal(m, s.lobby)}</span></button>`;
+}
+function drawDev(el, d, k) {
+  const m = d.meta[k], pts = d.series[k], ms = d.matches;
+  const W = el.clientWidth || 900, H = 280, pl = 52, pr = 70, pt = 14, pb = 28;
+  const lobby = d.summary[k].lobby, target = d.targets[k];
+  const all = pts.flatMap((p) => [p.v, p.avg]).concat([lobby, target]).filter((v) => v !== null && v !== undefined);
+  let lo = Math.min(...all), hi = Math.max(...all);
+  const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad;
+  if (m.unit === " %" || k !== "kd") lo = Math.max(0, lo);
+  const x = (i) => pl + (ms.length === 1 ? (W - pl - pr) / 2 : (i * (W - pl - pr)) / (ms.length - 1));
+  const y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb);
+  const step = niceStep((hi - lo) / 4);
+  let grid = "";
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) grid += `<line class="gridline" x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl - 8}" y="${y(v) + 4}" text-anchor="end">${fmt(v, step < 1 ? (step < 0.1 ? 2 : 1) : 0)}</text>`;
+  const every = Math.max(1, Math.ceil(ms.length / 7));
+  const xl = ms.map((mm, i) => (i % every === 0 || i === ms.length - 1 ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${new Date(mm.start_ms).toLocaleDateString(locale(), { day: "2-digit", month: "2-digit" })}</text>` : "")).join("");
+  const line = pts.map((p, i) => (p.avg === null ? "" : `${i && pts[i - 1].avg !== null ? "L" : "M"}${x(i).toFixed(1)},${y(p.avg).toFixed(1)}`)).join("");
+  const dots = pts.map((p, i) => (p.v === null ? "" : `<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4" class="dev-dot ${ms[i].won ? "w" : "l"}"/>`)).join("");
+  const ref = (v, cls, label) => (v === null || v === undefined ? "" : `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" class="${cls}"/><text x="${W - pr + 6}" y="${y(v) + 4}" class="${cls}-lbl">${label}</text>`);
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}">
+    <g class="axis">${grid}${xl}</g>${ref(lobby, "dev-lobby", t("Lobby"))}${ref(target, "dev-target", t("Ziel"))}${dots}
+    <path d="${line}" fill="none" stroke="var(--signal)" stroke-width="2.5" stroke-linejoin="round" pathLength="1" class="draw"/>
+    <line id="dxh" y1="${pt}" y2="${H - pb}" stroke="var(--text-muted)" stroke-dasharray="3 3" visibility="hidden"/>
+    <circle id="dxp" r="6" fill="none" stroke="var(--signal)" stroke-width="2" visibility="hidden"/>
+    <rect x="${pl}" y="${pt}" width="${W - pl - pr}" height="${H - pt - pb}" fill="transparent" id="dhit" style="cursor:pointer"/></svg>`;
+  const svg = $("svg", el), hit = $("#dhit", el), xh = $("#dxh", el), xp = $("#dxp", el);
+  const idx = (ev) => { const r = svg.getBoundingClientRect(), mx = ((ev.clientX - r.left) / r.width) * W; return Math.max(0, Math.min(ms.length - 1, Math.round(((mx - pl) / (W - pl - pr)) * (ms.length - 1)))); };
+  hit.addEventListener("mousemove", (ev) => {
+    const i = idx(ev), mm = ms[i], p = pts[i];
+    xh.setAttribute("x1", x(i)); xh.setAttribute("x2", x(i)); xh.setAttribute("visibility", "visible");
+    if (p.avg !== null) { xp.setAttribute("cx", x(i)); xp.setAttribute("cy", y(p.avg)); xp.setAttribute("visibility", "visible"); }
+    tooltip(`<b>${esc(m.name)}: ${devVal(m, p.v)}</b><br>${t("Schnitt der letzten 5")}: ${devVal(m, p.avg)}<br><span class="${mm.won ? "res-w" : "res-l"}">${mm.score}</span> ${esc(mm.agent?.name || "")} ${t("auf {map}", { map: esc(mm.map) })}<br><span class="faint">${dateTime(mm.start_ms)}</span>`, ev);
+  });
+  hit.addEventListener("mouseleave", () => { tooltip(null); xh.setAttribute("visibility", "hidden"); xp.setAttribute("visibility", "hidden"); });
+  hit.addEventListener("click", (ev) => showMatch(ms[idx(ev)].match_id));
+}
+function niceStep(raw) {
+  const p = Math.pow(10, Math.floor(Math.log10(raw || 1))), f = raw / p;
+  return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
+}
+async function renderProgress() {
+  await loadStats();
+  const d = await api(`progress?queue=${encodeURIComponent(S.queue)}&limit=${S.limit}`);
+  if (pageKey() !== "progress") return;
+  const v = view();
+  const tasks = d.tasks || [], hist = d.history || [];
+  const taskHtml = `<div class="card" data-a>
+      <div class="card-head"><h3>${t("Deine Aufgaben")}</h3><span class="hint">${t("Aus deinen letzten Matches abgeleitet, jeweils für die nächsten 5 vollen Matches")}</span>
+      ${d.finished ? `<span class="end faint">${t("{d} von {n} geschafft", { d: d.done, n: d.finished })}</span>` : ""}</div>
+      ${tasks.length ? `<div class="task-grid">${tasks.map(taskCard).join("")}</div>` : `<div class="muted">${t("Sobald 10 volle Matches gespeichert sind, bekommst du hier Aufgaben.")}</div>`}
+      ${hist.length ? `<details class="task-hist"><summary>${t("Bisherige Aufgaben")}</summary><ul>${hist.map((h) => `<li><span class="task-res ${h.status}">${h.status === "done" ? t("Geschafft") : t("Nicht geschafft")}</span><span>${esc(h.title)}</span><span class="faint">${t("Ziel {z}, erreicht {v}", { z: esc(h.target_fmt), v: esc(h.result_fmt || "–") })}</span><span class="faint">${dateShort(h.finished_ms)}</span></li>`).join("")}</ul></details>` : ""}
+    </div>`;
+  if (d.empty) {
+    v.innerHTML = taskHtml + empty(t("Noch zu wenig Daten"), t("Für den Verlauf braucht es mindestens 3 volle Matches in diesem Modus."));
+  } else {
+    const k = d.order.includes(S.devMetric) ? S.devMetric : "hs";
+    const m = d.meta[k];
+    v.innerHTML = taskHtml + `
+      <div class="dev-tiles">${d.order.map((kk) => devTile(d, kk)).join("")}</div>
+      <div class="card" data-a><div class="card-head"><h3>${t("Verlauf: {m}", { m: esc(m.name) })}</h3>
+        <span class="hint">${t("Punkte: einzelne Matches, farbig nach Sieg oder Niederlage. Linie: Schnitt der letzten 5. Lobby: Schnitt der anderen Spieler in deinen Matches.")}</span></div>
+        <div id="devchart" class="chart-wrap"></div>
+        <div class="faint dev-foot">${t("Vergleich: letzte 10 Matches gegen die 20 davor. Bei der First-Death-Quote (Anteil der Runden, in denen du als Erster stirbst) ist weniger besser.")}</div></div>`;
+    drawDev($("#devchart", v), d, k);
+    $$(".dev-tile", v).forEach((b) => b.addEventListener("click", () => { S.devMetric = b.dataset.metric; S.animate = false; renderProgress(); }));
+  }
+  $$("[data-skip]", v).forEach((b) => b.addEventListener("click", async () => { b.disabled = true; await post("task", { id: +b.dataset.skip, action: "skip" }); S.animate = true; renderProgress(); }));
+  finishRender();
+}
+
+// Aufgaben im Rückblick
+function recapTasks(list) {
+  if (!list || !list.length) return "";
+  return `<div class="rc-fame rc-tasks"><div class="lbl">${t("Aufgaben")}</div><ul>${list.map((x) => {
+    const end = x.status === "done" ? `<span class="task-res done">${t("Geschafft")}</span>` : x.status === "failed" ? `<span class="task-res failed">${t("Nicht geschafft")}</span>` : `<span class="faint">${x.k}/${x.need}</span>`;
+    return `<li><span class="pip ${x.hit ? "hit" : "miss"}"></span><span>${esc(x.title)}</span><b class="num">${esc(x.v)}</b><span class="faint">${t("Ziel {z}", { z: esc(x.target_fmt) })}</span>${end}</li>`;
+  }).join("")}</ul><button class="link-btn" id="rc-tasks-go">${t("Zur Entwicklung")}</button></div>`;
+}
+
 async function renderCoach() {
   await loadStats();
   const d = await api(`coach?agent=${encodeURIComponent(S.coachAgent || "")}&queue=${encodeURIComponent(S.queue)}&limit=${Math.max(S.limit, 100)}`);

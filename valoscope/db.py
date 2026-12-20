@@ -37,6 +37,12 @@ CREATE TABLE IF NOT EXISTS replay_util (
 CREATE TABLE IF NOT EXISTS predictions (
     match_id TEXT PRIMARY KEY, puuid TEXT, created_ms INTEGER, queue TEXT, ally INTEGER, factors TEXT
 );
+-- Aufgaben aus der Entwicklung: Ziel für die nächsten Matches, danach abgerechnet
+CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, puuid TEXT, metric TEXT, reason TEXT, created_ms INTEGER,
+    baseline REAL, ref REAL, prev REAL, target REAL, need INTEGER, status TEXT,
+    finished_ms INTEGER, result REAL
+);
 CREATE TABLE IF NOT EXISTS encounters (
     puuid TEXT, match_id TEXT, seen_ms INTEGER, relation TEXT, agent TEXT,
     PRIMARY KEY (puuid, match_id)
@@ -146,6 +152,20 @@ class DB:
             self.conn.execute("INSERT OR REPLACE INTO replay_util VALUES (?,?,?,?,?)",
                               (match_id, version, path, mtime, blob))
             self.conn.commit()
+
+    def _exec(self, sql: str, args=()) -> None:
+        with self.lock, self.conn:
+            self.conn.execute(sql, args)
+
+    def add_task(self, puuid, t: dict, created_ms: int, need: int) -> None:
+        self._exec("INSERT INTO tasks (puuid, metric, reason, created_ms, baseline, ref, prev, target, need, status)"
+                   " VALUES (?,?,?,?,?,?,?,?,?, 'active')",
+                   (puuid, t["metric"], t["reason"], created_ms, t["baseline"], t.get("ref"), t.get("before"),
+                    t["target"], need))
+
+    def finish_task(self, task_id: int, status: str, finished_ms, result) -> None:
+        self._exec("UPDATE tasks SET status = ?, finished_ms = ?, result = ? WHERE id = ?",
+                   (status, finished_ms, result, task_id))
 
     def public_names(self) -> dict[str, str]:
         return {r["puuid"]: r["name"] for r in self.q("SELECT puuid, name FROM public_players")}

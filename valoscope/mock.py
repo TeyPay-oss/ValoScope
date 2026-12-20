@@ -241,7 +241,8 @@ class MockClient:
                                   "x": int(vx + dist * __import__("math").cos(ang)),
                                   "y": int(vy + dist * __import__("math").sin(ang))}}]})
                 alive[victim] = False
-                hs = r.choices([0, 1, 2], [3, 5, 1 + self.skill[killer]])[0]
+                # Demo-Spieler: starkes Spiel, aber Luft bei den Kopftreffern (zeigt Aufgaben und Entwicklung)
+                hs = r.choices([0, 1, 2], [5, 4, 0.5] if killer == ME else [3, 5, 1 + self.skill[killer]])[0]
                 one_tap = hs and r.random() < 0.3
                 dmg[killer].append({"receiver": victim, "damage": r.randint(95, 150), "headshots": hs,
                                     "bodyshots": 0 if one_tap else r.randint(1, 3),
