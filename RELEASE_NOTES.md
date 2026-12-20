@@ -1,11 +1,9 @@
-## ValoScope 0.4.10
+## ValoScope 0.4.11
 
 ### New
-- **Tasks in the live match**: your current tasks from Progress are shown right below the match header, with goal, progress for the 5 matches and the tip on hover.
-- **Tasks in the overlay**: the overlay lists the same tasks in a compact line under the teams.
-- New setting "Tasks in live match" to hide them in both places (on by default).
+- **What you still need**: after a match, the recap shows for every running task what you need on average in the remaining matches, e.g. "So far 19.0 %. 2 left: you need an average of 27.7 % headshot rate".
+- The line is colour-coded: achievable, hard (better than your best recent match), already safe, or mathematically out of reach.
 
 ### Deutsch
-- **Aufgaben im Live-Match**: Deine laufenden Aufgaben aus der Entwicklung stehen direkt unter dem Match-Kopf, mit Ziel, Fortschritt über die 5 Matches und dem Tipp beim Drüberfahren mit der Maus.
-- **Aufgaben im Overlay**: Das Overlay zeigt dieselben Aufgaben in einer kompakten Zeile unter den Teams.
-- Neue Einstellung „Aufgaben im Live-Match“, um sie an beiden Stellen auszublenden (standardmäßig an).
+- **Was du noch brauchst**: Nach einem Match zeigt der Rückblick bei jeder laufenden Aufgabe, welchen Schnitt du in den restlichen Matches noch brauchst, z. B. „Bisher 19,0 %. Noch 2 offen: du brauchst im Schnitt HS-Quote 27,7 %“.
+- Die Zeile ist farbig markiert: machbar, schwer (besser als dein bestes Match der letzten Zeit), schon sicher oder rechnerisch nicht mehr zu schaffen.
