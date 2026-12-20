@@ -425,6 +425,25 @@ function fresh(puuid, key, has) {
   return S.animate ? "" : "fresh";
 }
 
+// Eigene Aufgaben im Live-Match: einmal pro Match laden, dann aus dem Speicher
+async function liveTasks(key) {
+  if (S.config?.show_live_tasks === false) return [];
+  if (S.liveTasks && S.liveTasks.key === key) return S.liveTasks.list;
+  const r = await api("tasks").catch(() => ({ tasks: [] }));
+  S.liveTasks = { key, list: r.tasks || [] };
+  return S.liveTasks.list;
+}
+function taskPips(tk) {
+  return `<span class="pips">${Array.from({ length: tk.need }, (_, i) => { const g = tk.games[i]; return `<span class="pip ${g ? (g.hit ? "hit" : "miss") : ""}"></span>`; }).join("")}</span>`;
+}
+function liveTaskStrip(list) {
+  if (!list.length) return "";
+  return `<div class="live-tasks" data-a><div class="lt-head">${t("Deine Aufgaben fürs Match")}</div>
+    ${list.map((tk) => `<div class="lt-item" data-tip="${esc(tk.tip)}"><div class="lt-title">${esc(tk.title)}</div>
+      <div class="lt-goal">${t("Ziel {z}", { z: `${esc(tk.metric_name)} ${esc(tk.target_fmt)}` })}</div>
+      <div class="lt-prog">${taskPips(tk)}<span class="faint">${tk.games.length ? t("bisher {v}", { v: esc(tk.current_fmt) }) : t("startet jetzt")}</span></div></div>`).join("")}</div>`;
+}
+
 async function renderLive() {
   const d = await api("live");
   const v = view();
@@ -440,6 +459,8 @@ async function renderLive() {
     return finishRender();
   }
   if (S.liveKey !== d.match_id) { S.liveKey = d.match_id; S.liveSeen = new Set(); }
+  const myTasks = await liveTasks(d.match_id);
+  if (S.section !== "live") return;
   const tiers = {};
   d.players.forEach((p) => { if (p.rank) tiers[p.rank.tier] = p.rank; });
   const tierObj = (x) => tiers[Math.round(x)] || (d.tiers || {})[Math.round(x)] || { tier: Math.round(x), name: tierName(x), color: "#888" };
@@ -468,6 +489,7 @@ async function renderLive() {
         <div class="meta"><span>${t("Modus")} <b>${esc(d.queue)}</b></span>${d.server ? `<span>${t("Server")} <b>${esc(d.server)}</b></span>` : ""}${d.act ? `<span>${t("Act")} <b>${esc(d.act)}</b></span>` : ""}</div></div>
       ${tug}
     </div>
+    ${liveTaskStrip(myTasks)}
     ${S.config?.show_prediction === false ? "" : predictionCard(d.prediction)}
     ${scoutCard(d, allies, "ally")}${teamTable(t("Dein Team"), allies, "ally", d.state, lobby)}
     ${enemies.length ? scoutCard(d, enemies) + teamTable(t("Gegner"), enemies, "enemy", d.state, lobby) : ""}
@@ -1637,6 +1659,8 @@ async function renderSettings() {
       <div class="setting"><div><div>${t("Overlay")}</div><div class="desc">${t("Kleines Fenster, das über anderen Fenstern bleibt: Ränge, Partys und Siegchance auf einen Blick. Über dem Spiel sichtbar, wenn Valorant im Modus „Vollbild im Fenster“ läuft.")}</div></div><button class="btn" id="s-overlay">${t("Overlay öffnen")}</button></div>
       <div class="setting"><div><div>${t("Siegchance anzeigen")}</div><div class="desc">${t("Zeigt im laufenden Match die geschätzte Siegchance deines Teams. Sie ist eine grobe Schätzung aus Rang, Momentum und Form.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="show_prediction" ${c.show_prediction !== false ? "checked" : ""}><span></span></label></div>
+      <div class="setting"><div><div>${t("Aufgaben im Live-Match")}</div><div class="desc">${t("Zeigt deine laufenden Aufgaben aus der Entwicklung im Live-Match und im Overlay, damit du dein Ziel im Blick hast.")}</div></div>
+        <label class="switch"><input type="checkbox" data-k="show_live_tasks" ${c.show_live_tasks !== false ? "checked" : ""}><span></span></label></div>
       <div class="setting"><div><div>${t("Gegner-Scouting")}</div><div class="desc">${t("Lädt im laufenden Match die letzten Matches jedes Gegners und zeigt Stärken und Schwächen. Braucht etwa eine Minute und viele Anfragen an Riot. Spieler im Streamer-Modus werden nicht analysiert.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="scout_enemies" ${c.scout_enemies ? "checked" : ""}><span></span></label></div>
       <div class="setting"><div><div>${t("Gegner-Partys ableiten")}</div><div class="desc">${t("Erkennt Gegner-Partys, die der Riot Client nicht anzeigt, über ihr letztes gemeinsames Match. Partys im eigenen Team werden immer erkannt.")}</div></div>
@@ -1849,11 +1873,13 @@ async function renderOverlay() {
   }
   const allies = d.players.filter((p) => p.side === "ally"), enemies = d.players.filter((p) => p.side === "enemy");
   const pr = d.prediction && S.config?.show_prediction !== false ? d.prediction : null;
+  const myTasks = await liveTasks(d.match_id);
   v.innerHTML = `<div class="ov-head"><b>${esc(d.map?.name || "")}</b><span class="faint">${esc(d.queue)}</span>
       ${pr ? `<span class="ov-pred"><span style="color:var(--ally)">${pr.ally}%</span> : <span style="color:var(--enemy)">${pr.enemy}%</span></span>` : ""}</div>
     ${pr ? `<div class="ov-bar"><div style="width:${pr.ally}%"></div></div>` : ""}
     <div class="ov-team ally"><div class="ov-title">${t("Dein Team")}</div>${allies.map(overlayRow).join("")}</div>
-    ${enemies.length ? `<div class="ov-team enemy"><div class="ov-title">${t("Gegner")}</div>${enemies.map(overlayRow).join("")}</div>` : ""}`;
+    ${enemies.length ? `<div class="ov-team enemy"><div class="ov-title">${t("Gegner")}</div>${enemies.map(overlayRow).join("")}</div>` : ""}
+    ${myTasks.length ? `<div class="ov-tasks"><div class="ov-title">${t("Deine Aufgaben")}</div>${myTasks.map((tk) => `<div class="ov-task"><span class="ov-tt">${esc(tk.title)}</span><span class="num">${esc(tk.metric_name)} ${esc(tk.target_fmt)}</span>${taskPips(tk)}</div>`).join("")}</div>` : ""}`;
 }
 async function runOverlay() {
   document.body.classList.add("overlay");

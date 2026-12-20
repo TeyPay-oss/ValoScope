@@ -1317,6 +1317,18 @@ class Service:
                             "map": self.content.map(r["map_id"])["name"], "v": fmt(self.lang, key, value(key, pool([r]))),
                             "hit": met(key, value(key, pool([r])), t["target"])} for r in counted])
 
+    def active_tasks(self) -> dict:
+        """Laufende Aufgaben, kompakt für Live-Ansicht und Overlay."""
+        if not self.client.puuid:
+            return {"tasks": []}
+        try:
+            self.update_tasks()
+        except Exception:
+            self.log("Fehler bei den Aufgaben:\n" + traceback.format_exc())
+        rows = self._dev_rows()
+        tasks = self.db.q("SELECT * FROM tasks WHERE puuid = ? AND status = 'active' ORDER BY id", (self.client.puuid,))
+        return {"tasks": [self._task_view(t, rows) for t in tasks]}
+
     def progress(self, queue: str = "all", limit: int = 50) -> dict:
         from .progress import METRICS, ORDER, series, summary
         me = self.client.puuid

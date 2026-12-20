@@ -804,3 +804,15 @@ body.overlay { font-size: 14px; }
 .dev-target-lbl { fill: var(--win); }
 .dev-foot { margin-top: 8px; font-size: 12px; }
 .rc-tasks li { grid-template-columns: auto 1fr auto auto auto; }
+.live-tasks { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 10px; margin: 0 0 14px; }
+.lt-head { font-family: var(--cond); font-weight: 600; font-size: 13px; color: var(--signal); align-self: center; max-width: 110px; line-height: 1.25; }
+.lt-item { background: var(--slate-1); border: 1px solid var(--line); border-left: 3px solid var(--signal); border-radius: var(--radius); padding: 10px 14px; display: grid; gap: 3px; cursor: help; }
+.lt-title { font-family: var(--cond); font-weight: 600; font-size: 15px; }
+.lt-goal { font-size: 13px; color: var(--text-secondary); }
+.lt-prog { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.lt-prog .pip, .ov-task .pip { width: 11px; height: 11px; border-radius: 3px; }
+@media (max-width: 1000px) { .live-tasks { grid-template-columns: 1fr; } .lt-head { max-width: none; } }
+.ov-tasks { margin-top: 4px; }
+.ov-task { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 3px 6px; font-size: 13px; }
+.ov-tt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-task .num { color: var(--text-secondary); font-size: 12px; }

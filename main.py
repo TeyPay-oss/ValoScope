@@ -33,6 +33,7 @@ DEFAULT_CONFIG = {
     "infer_enemy_parties": False, # Gegner-Partys aus dem letzten gemeinsamen Match ableiten
     "risk_ack": False,            # Hinweis zu den Live-Funktionen bestätigt
     "show_prediction": True,      # Siegchance im Live-Match anzeigen
+    "show_live_tasks": True,      # eigene Aufgaben im Live-Match und im Overlay anzeigen
     "scout_team": False,          # auch das eigene Team scouten (startet schon in der Agentenauswahl)
     "scout_matches": 6,           # wie viele Matches pro Gegner (3–10)
     "update_check": True,         # beim Start auf GitHub nach einer neuen Version suchen
