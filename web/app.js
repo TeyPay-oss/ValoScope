@@ -27,6 +27,7 @@ const pct = (v, d = 0) => (v === null || v === undefined ? "–" : fmt(v, d) + "
 const avg = (arr) => { const a = arr.filter((v) => v !== null && v !== undefined && !Number.isNaN(v)); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const dateTime = (ms) => new Date(ms).toLocaleString(locale());
+const dateShort = (ms) => new Date(ms).toLocaleDateString(locale());
 const dateOnly = (ms) => new Date(ms).toLocaleDateString(locale());
 const PARTY_COLORS = ["var(--party-0)", "var(--party-1)", "var(--party-2)", "var(--party-3)", "var(--party-4)"];
 const RANK_BASES = ["Iron", "Bronze", "Silver", "Gold", "Platinum", "Diamond", "Ascendant", "Immortal"];
@@ -41,7 +42,7 @@ const EMPTY_ICON = `<svg width="56" height="56" viewBox="0 0 24 24" fill="none" 
 
 const SECTIONS = {
   live: {},
-  profile: { subs: [["overview", "Übersicht"], ["matches", "Matches"], ["mates", "Mitspieler"]] },
+  profile: { subs: [["overview", "Übersicht"], ["matches", "Matches"], ["mates", "Mitspieler"], ["fame", "Ruhmeshalle"]] },
   analysis: { subs: [["coach", "Coach"], ["deaths", "Tode"], ["utility", "Utility"], ["predictions", "Siegchance"]] },
   settings: {},
 };
@@ -51,7 +52,7 @@ const S = {
   queue: "competitive", limit: 50, queues: [], statsCache: null,
   liveKey: null, liveSeen: new Set(),
   deathMatch: "", deathMap: null, deathMode: "deaths", deathChart: "dist",
-  coachAgent: "", breakdown: "map", rrScope: "act",
+  coachAgent: "", breakdown: "map", rrScope: "act", fameScope: "me",
   utilAgent: "", utilMatch: "", utilMap: null, utilRound: 0, utilEnemy: false, utilTimer: null,
   utilHide: new Set(["move"]), utilKills: true,
 };
@@ -319,7 +320,7 @@ async function go(section, sub) {
 }
 async function render() {
   if (!S.animate) view().classList.remove("anim");
-  const fn = { live: renderLive, overview: renderOverview, matches: renderMatches, mates: renderMates, coach: renderCoach, deaths: renderDeaths, utility: renderUtility, predictions: renderPredictions, settings: renderSettings }[pageKey()];
+  const fn = { live: renderLive, overview: renderOverview, matches: renderMatches, mates: renderMates, fame: renderFame, coach: renderCoach, deaths: renderDeaths, utility: renderUtility, predictions: renderPredictions, settings: renderSettings }[pageKey()];
   await fn();
 }
 
@@ -656,11 +657,13 @@ function recapView(rc) {
         ${cmp || `<div class="muted">${t("Für einen Vergleich fehlen noch frühere Matches in diesem Modus.")}</div>`}</div>
       <div class="card" data-a>${cardHead(t("Highlights"))}${hl}
         <div class="rc-tip"><div class="lbl">${t("Fürs nächste Match")}</div>${esc(rc.tip)}</div>
+        ${recapFame(rc.fame)}
         <div class="rc-actions"><button class="btn" id="rc-share">${t("Als Bild kopieren")}</button><button class="btn ghost" id="rc-detail">${t("Match-Details")}</button><span class="sync-msg" id="rc-msg"></span></div></div>
     </div></div>`;
 }
 function bindRecap(root, rc) {
   $("#rc-detail", root)?.addEventListener("click", () => showMatch(rc.match.match_id));
+  $("#rc-fame-go", root)?.addEventListener("click", () => go("profile", "fame"));
   $("#rc-share", root)?.addEventListener("click", async (e) => {
     const m = rc.match;
     const c = await shareCard({
@@ -961,6 +964,62 @@ function openDeathsFor(matchId) { closeModal(); S.deathMatch = matchId; go("anal
 
 // ================================================================== Profil: Mitspieler
 const deltaTxt = (v) => (v === null || v === undefined ? "" : `<span class="delta ${v >= 0 ? "pos" : "neg"} num">${t("{v} Punkte", { v: (v > 0 ? "+" : "") + v })}</span>`);
+// ================================================================== Statistik: Ruhmeshalle
+const TROPHY = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V18h3v3H8v-3h3v-3.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3V3zm0 4H6v1a2 2 0 0 0 1 1.7V7zm10 0v2.7A2 2 0 0 0 18 8V7h-1z"/></svg>`;
+const MEDAL = ["gold", "silver", "bronze"];
+function fameWho(e) {
+  if (e.me) return t("Du");
+  const [n, tag] = (e.name || t("Mitspieler") + "#").split("#");
+  return `${esc(n)}${tag ? `<span class="tag">#${esc(tag)}</span>` : ""}`;
+}
+async function renderFame() {
+  await loadStats();
+  const d = await api(`fame?queue=${encodeURIComponent(S.queue)}&scope=${S.fameScope}`);
+  if (pageKey() !== "fame") return;
+  const v = view();
+  const head = `<div class="fame-head" data-a>
+      <div>${seg("fame-seg", [["me", t("Du")], ["mates", t("Mit Mates")]], S.fameScope)}</div>
+      <div class="faint">${t("Es zählen nur gewonnene Matches ab 13 Runden.")}${d.games ? " " + t("{n} Siege ausgewertet", { n: d.games }) : ""}${S.fameScope === "mates" && d.mates ? ", " + t("{n} Mates aus deiner Party", { n: d.mates }) : ""}</div></div>`;
+  if (d.empty) {
+    v.innerHTML = head + empty(t("Noch keine Einträge"), S.fameScope === "mates" ? t("Gewinn ein Match zusammen mit Freunden in deiner Party, dann erscheinen ihre Bestwerte hier.") : t("Sobald du ein Match gewinnst, landen deine besten Werte hier."));
+  } else {
+    v.innerHTML = head + `<div class="fame-grid">${d.categories.map((c) => {
+      const [first, ...rest] = c.entries;
+      if (!first) return `<div class="card fame-card" data-a><div class="fame-label">${esc(c.label)}</div><div class="muted">${t("Noch kein Eintrag")}</div></div>`;
+      return `<div class="card fame-card" data-a>
+        <div class="fame-label">${esc(c.label)}</div>
+        <div class="fame-top" data-match="${esc(first.match_id)}" tabindex="0">
+          <span class="fame-trophy gold">${TROPHY}</span>
+          <span class="fame-val num">${esc(first.value)}</span>
+          <div class="fame-meta">${agentIcon(first.agent, "sm")}<div><div class="fame-who ${first.me ? "me" : ""}">${fameWho(first)}</div>
+            <div class="faint">${esc(first.map)}, ${esc(first.score)}, ${dateShort(first.start_ms)}</div></div></div>
+        </div>
+        ${rest.map((e, i) => `<div class="fame-row" data-match="${esc(e.match_id)}" tabindex="0"><span class="medal ${MEDAL[i + 1]}">${i + 2}</span><span class="num fame-rv">${esc(e.value)}</span><span class="fame-who ${e.me ? "me" : ""}">${fameWho(e)}</span><span class="faint fame-rd">${esc(e.map)}, ${dateShort(e.start_ms)}</span></div>`).join("")}
+      </div>`;
+    }).join("")}</div>`;
+  }
+  $$("#fame-seg button", v).forEach((b) => b.addEventListener("click", () => { S.fameScope = b.dataset.v; S.animate = true; renderFame(); }));
+  $$("[data-match]", v).forEach((el) => {
+    el.addEventListener("click", () => showMatch(el.dataset.match));
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter") showMatch(el.dataset.match); });
+  });
+  finishRender();
+}
+
+// Ruhmeswerte im Rückblick nach dem Match
+function recapFame(f) {
+  if (!f) return "";
+  if (!f.counts) return `<div class="rc-fame"><div class="lbl">${t("Ruhmeshalle")}</div><div class="faint">${f.reason === "lost" ? t("Niederlagen zählen nicht für die Ruhmeshalle.") : t("Zu kurz für die Ruhmeshalle: es zählen nur Matches ab 13 Runden.")}</div></div>`;
+  const top = f.items.filter((i) => i.rank <= 3);
+  const list = (top.length ? top : f.items.slice(0, 1)).map((i) => {
+    const badge = i.record ? `<span class="fame-new">${t("Neuer Rekord")}</span>` : `<span class="medal ${MEDAL[i.rank - 1] || ""}">${i.rank}</span>`;
+    const note = i.record ? (i.prev ? t("bisher {v}", { v: esc(i.prev) }) : t("erster Eintrag")) : t("Platz {r} von {n}", { r: i.rank, n: i.of });
+    return `<li>${badge}<span>${esc(i.label)}</span><b class="num">${esc(i.value)}</b><span class="faint">${note}</span></li>`;
+  }).join("");
+  return `<div class="rc-fame"><div class="lbl">${t("Ruhmeshalle")}${top.length ? "" : `, ${t("bester Wert")}`}</div><ul>${list}</ul>
+    <button class="link-btn" id="rc-fame-go">${t("Zur Ruhmeshalle")}</button></div>`;
+}
+
 async function renderMates() {
   await loadStats();
   const d = await api(`teammates?queue=${encodeURIComponent(S.queue)}&limit=${Math.max(S.limit, 100)}`);

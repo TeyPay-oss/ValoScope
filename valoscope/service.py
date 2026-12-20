@@ -1182,6 +1182,47 @@ class Service:
                  {"key": "momentum", "pp": round(rnd.gauss((ally - 50) / 3, 3), 1)}]
             self.db.save_prediction(r["match_id"], self.client.puuid, now_ms(), "competitive", ally, f)
 
+    def fame(self, queue: str = "all", scope: str = "me") -> dict:
+        """Ruhmeshalle: beste Einzelwerte aus gewonnenen Matches – nur du oder du mit deinen Party-Mates."""
+        from .insights import FAME_MIN_ROUNDS, hall_of_fame
+        me = self.client.puuid
+        if not me:
+            return {"empty": True}
+        qf, qa = ("", []) if queue == "all" else (" AND m.queue = ?", [queue])
+        cols = "o.*, m.start_ms, m.map_id, m.queue, m.score_red, m.score_blue"
+        mine = self.db.q(f"SELECT {cols} FROM match_players o JOIN matches m USING(match_id)"
+                         f" WHERE o.puuid = ? AND o.won = 1 AND m.completed = 1 AND o.rounds >= ?{qf}",
+                         [me, FAME_MIN_ROUNDS] + qa)
+        rows = list(mine)
+        if scope == "mates":
+            # nur Spieler aus deiner Party im selben Match (die zeigt dir auch das Spiel)
+            rows += self.db.q(
+                f"SELECT {cols} FROM match_players mp JOIN match_players o ON o.match_id = mp.match_id"
+                f" AND o.team = mp.team AND o.party = mp.party AND o.puuid <> mp.puuid"
+                f" JOIN matches m ON m.match_id = mp.match_id"
+                f" WHERE mp.puuid = ? AND mp.party IS NOT NULL AND mp.party <> '' AND mp.won = 1"
+                f" AND m.completed = 1 AND o.rounds >= ?{qf}", [me, FAME_MIN_ROUNDS] + qa)
+        if not rows:
+            return {"empty": True, "scope": scope}
+        public = self.db.public_names()
+        my_name = (getattr(self, "_me_name", None) or (None, None))[1]
+        mates = set()
+        cats = hall_of_fame(rows, 3, self.lang)
+        for c in cats:
+            for e in c["entries"]:
+                is_me = e["puuid"] == me
+                if not is_me:
+                    mates.add(e["puuid"])
+                mine_score, other = (e["score_red"], e["score_blue"]) if e["team"] == "Red" else (e["score_blue"], e["score_red"])
+                c_entry = {"match_id": e["match_id"], "value": e["value"], "start_ms": e["start_ms"], "me": is_me,
+                           "name": my_name if is_me else (e["name"] or public.get(e["puuid"]) or ""),
+                           "agent": self.content.agent(e["agent"]), "map": self.content.map(e["map_id"])["name"],
+                           "score": f"{mine_score}:{other}"}
+                e.clear()
+                e.update(c_entry)
+        n_mates = len({r["puuid"] for r in rows if r["puuid"] != me})
+        return {"scope": scope, "games": len({r["match_id"] for r in mine}), "mates": n_mates, "categories": cats}
+
     def recap(self, match_id: str = "") -> dict:
         from .insights import recap
         me = self.client.puuid
@@ -1203,6 +1244,10 @@ class Service:
         rr = self.db.one("SELECT * FROM rr_updates WHERE match_id = ? AND puuid = ?", (row["match_id"], me))
         pred = self.db.one("SELECT ally FROM predictions WHERE match_id = ? AND puuid = ?", (row["match_id"], me))
         summary = self._match_summary(row, rr=rr["rr_earned"] if rr else None)
+        from .insights import fame_for_match
+        allmine = self.db.q(f"SELECT {cols} FROM match_players mp JOIN matches m USING(match_id)"
+                            " WHERE mp.puuid = ? AND m.queue = ? AND m.completed = 1", (me, row["queue"]))
+        out["fame"] = fame_for_match(row, allmine, self.lang)
         out.update(match=summary, map_info=self.content.map(row["map_id"]),
                    rank_after=self.content.tier(rr["tier_after"]) if rr and rr["tier_after"] else None,
                    rr_after=rr["rr_after"] if rr else None, prediction=pred["ally"] if pred else None)

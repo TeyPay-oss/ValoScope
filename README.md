@@ -24,7 +24,7 @@ ValoScope was built with AI. The idea, the direction, the testing in real matche
 
 ### Features
 
-Layout: **Live** · **Stats** (Overview, Matches, Teammates) · **Analysis** (Coach, Deaths, Utility, Win chance) · overlay button · gear icon for settings. Mode and match filters apply to Stats and Analysis.
+Layout: **Live** · **Stats** (Overview, Matches, Teammates, Hall of Fame) · **Analysis** (Coach, Deaths, Utility, Win chance) · overlay button · gear icon for settings. Mode and match filters apply to Stats and Analysis.
 
 **Live match** (agent select and in game)
 - Rank, RR, leaderboard position, peak rank with act, win rate in the current act
@@ -93,6 +93,7 @@ Layout: **Live** · **Stats** (Overview, Matches, Teammates) · **Analysis** (Co
 - K/D, ACS, ADR, headshot %, KAST, first kills and deaths, multi-kills
 - RR history chart with rank tiers, for the current act or overall, with winning and losing streaks highlighted and the RR change, best point and longest streak above it
 - Breakdown by map and agent, streak of the last 20 matches
+- **Hall of Fame:** your best single-match values from won matches (13+ rounds) – highest K/D, most kills, highest ACS, ADR, headshot rate and KAST, most first kills, assists, multi-kills and aces, fewest deaths – top 3 each with date, map and agent. "With mates" includes friends from your party. The recap shows which Hall of Fame places a match reached.
 - Win rate together with party members
 - Match list with full scoreboard and round history per match
 - Filter by mode (Competitive, Unrated …) and number of matches
@@ -236,7 +237,7 @@ ValoScope ist mit KI entstanden. Die Idee, die Richtung, das Testen in echten Ma
 
 ### Was es kann
 
-Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler) · **Analyse** (Coach, Tode, Utility, Siegchance) · Overlay-Knopf · Zahnrad für Einstellungen. Modus- und Match-Filter gelten global für Statistik und Analyse.
+Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler, Ruhmeshalle) · **Analyse** (Coach, Tode, Utility, Siegchance) · Overlay-Knopf · Zahnrad für Einstellungen. Modus- und Match-Filter gelten global für Statistik und Analyse.
 
 **Live-Match** (Agentenauswahl und laufendes Spiel)
 - Rang, RR, Leaderboard-Platz, Peak-Rang mit Act, Winrate im aktuellen Act
@@ -305,6 +306,7 @@ Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler) · **Analyse
 - K/D, ACS, ADR, Headshot-%, KAST, First Kills und Deaths, Multi-Kills
 - RR-Verlauf als Diagramm mit Rang-Stufen, für den aktuellen Act oder insgesamt, mit hervorgehobenen Sieges- und Niederlagenserien sowie RR-Änderung, bestem Stand und längster Serie darüber
 - Auswertung nach Map und nach Agent, Serie der letzten 20 Matches
+- **Ruhmeshalle:** deine besten Einzelwerte aus gewonnenen Matches (ab 13 Runden) – höchste K/D, meiste Kills, höchster ACS, ADR, HS-Quote und KAST, meiste First Kills, Assists, Multi-Kills und Aces, wenigste Tode – jeweils die Top 3 mit Datum, Map und Agent. „Mit Mates“ bezieht Freunde aus deiner Party mit ein. Der Rückblick zeigt, welche Plätze ein Match erreicht hat.
 - Winrate zusammen mit Party-Mitgliedern
 - Match-Liste mit komplettem Scoreboard und Runden-Verlauf je Match
 - Filter nach Modus (Competitive, Unrated …) und Anzahl der Matches

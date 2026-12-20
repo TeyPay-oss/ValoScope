@@ -138,3 +138,71 @@ def shared_history(rows: list[dict]) -> dict | None:
             "vs_w": sum(r["won"] for r in v), "vs_l": sum(1 - r["won"] for r in v),
             "last_ms": last["start_ms"], "last_same": bool(last["same_team"]), "last_won": bool(last["won"]),
             "last_kd": f"{last['their_k']}/{last['their_d']}"}
+
+
+# ---------------------------------------------------------------- Ruhmeshalle
+# Nur gewonnene, volle Matches (ab 13 Runden). Jede Kategorie: (Schlüssel, Bezeichnung, Wertfunktion, Format, Mindestbedingung)
+def _shots(r):
+    return (r.get("hs") or 0) + (r.get("bs") or 0) + (r.get("ls") or 0)
+
+
+FAME_CATS = [
+    ("kd", "Höchste K/D", lambda r: r["kills"] / max(r["deaths"], 1), "kd", lambda r: r["kills"] >= 10),
+    ("kills", "Meiste Kills", lambda r: r["kills"], "int", None),
+    ("acs", "Höchster ACS", lambda r: r["score"] / max(r["rounds"], 1), "int", None),
+    ("adr", "Höchster ADR", lambda r: (r["damage"] or 0) / max(r["rounds"], 1), "int", None),
+    ("hs", "Höchste HS-Quote", lambda r: 100 * (r["hs"] or 0) / max(_shots(r), 1), "pct", lambda r: _shots(r) >= 30),
+    ("kast", "Höchste KAST", lambda r: 100 * (r["kast"] or 0) / max(r["rounds"], 1), "pct", None),
+    ("fk", "Meiste First Kills", lambda r: r["fk"] or 0, "int", lambda r: (r["fk"] or 0) > 0),
+    ("assists", "Meiste Assists", lambda r: r["assists"], "int", None),
+    ("multi", "Meiste Multi-Kills", lambda r: r["multi3"] or 0, "int", lambda r: (r["multi3"] or 0) > 0),
+    ("aces", "Meiste Aces", lambda r: r["aces"] or 0, "int", lambda r: (r["aces"] or 0) > 0),
+    ("deaths", "Wenigste Tode", lambda r: -r["deaths"], "neg", None),
+]
+FAME_MIN_ROUNDS = 13
+
+
+def fame_value(fmt, v):
+    if fmt == "kd":
+        return f"{v:.2f}"
+    if fmt == "pct":
+        return f"{round(v)} %"
+    if fmt == "neg":
+        return str(int(-v))
+    return str(int(round(v)))
+
+
+def fame_eligible(r) -> bool:
+    return bool(r.get("won")) and (r.get("rounds") or 0) >= FAME_MIN_ROUNDS
+
+
+def hall_of_fame(rows: list[dict], top: int = 3, lang: str = "de") -> list[dict]:
+    """rows: Spielerzeilen gewonnener Matches (mit start_ms, match_id). Ergebnis: je Kategorie die besten Einträge."""
+    out = []
+    for key, label, fn, fmt, cond in FAME_CATS:
+        cand = [r for r in rows if fame_eligible(r) and (cond is None or cond(r))]
+        # beim Gleichstand zählt das frühere Match (wer den Rekord zuerst aufgestellt hat)
+        cand.sort(key=lambda r: (-fn(r), r["start_ms"]))
+        out.append({"key": key, "label": tr(lang, label),
+                    "entries": [dict(r, value=fame_value(fmt, fn(r)), raw=round(fn(r), 3)) for r in cand[:top]]})
+    return out
+
+
+def fame_for_match(row: dict, history: list[dict], lang: str = "de") -> dict:
+    """Ruhmeswerte eines Matches im Vergleich zu allen eigenen gewonnenen Matches.
+    history: eigene Zeilen (alle Matches, auch dieses). Ergebnis: Platzierungen und neue Rekorde."""
+    if not fame_eligible(row):
+        return {"counts": False, "reason": "lost" if not row.get("won") else "short"}
+    items = []
+    for key, label, fn, fmt, cond in FAME_CATS:
+        if cond is not None and not cond(row):
+            continue
+        others = [r for r in history if fame_eligible(r) and r["match_id"] != row["match_id"] and (cond is None or cond(r))]
+        v = fn(row)
+        better = sum(1 for r in others if fn(r) > v)
+        best_before = max((fn(r) for r in others), default=None)
+        items.append({"key": key, "label": tr(lang, label), "value": fame_value(fmt, v), "rank": better + 1,
+                      "of": len(others) + 1, "record": best_before is None or v > best_before,
+                      "prev": fame_value(fmt, best_before) if best_before is not None else None})
+    items.sort(key=lambda i: (i["rank"], -i["of"]))
+    return {"counts": True, "items": items, "games": sum(1 for r in history if fame_eligible(r))}

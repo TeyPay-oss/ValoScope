@@ -727,3 +727,33 @@ body.overlay { font-size: 14px; }
 
 /* ---------------------------------------------------------------- Abkürzungen mit Erklärung */
 .abbr { text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; cursor: help; }
+
+/* ---------------------------------------------------------------- Ruhmeshalle */
+.fame-head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 16px; font-size: 14px; }
+.fame-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.fame-card { padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+.fame-label { font-family: var(--cond); font-weight: 600; font-size: 14px; color: var(--text-secondary); }
+.fame-top { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 12px; padding: 8px 0 10px; border-bottom: 1px solid var(--slate-3); cursor: pointer; }
+.fame-trophy { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; }
+.fame-trophy.gold { color: #f5d34a; background: rgba(245, 211, 74, .12); }
+.fame-val { font-family: var(--display); font-weight: 700; font-size: 34px; line-height: 1; color: var(--text-primary); }
+.fame-meta { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
+.fame-meta > div { min-width: 0; }
+.fame-meta .faint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fame-who { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fame-who.me { color: var(--signal); }
+.fame-who .tag { color: var(--text-muted); font-weight: 400; margin-left: 2px; }
+.fame-row { display: grid; grid-template-columns: 22px 54px 1fr auto; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; cursor: pointer; border-radius: 4px; }
+.fame-row:hover, .fame-top:hover { background: rgba(255, 255, 255, .03); }
+.fame-rv { font-weight: 600; }
+.fame-rd { font-size: 12px; white-space: nowrap; }
+.medal { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 11px; font-weight: 700; color: #121826; background: var(--slate-3); }
+.medal.gold { background: #f5d34a; }
+.medal.silver { background: #c9d1e3; }
+.medal.bronze { background: #d39a6a; }
+.rc-fame { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--slate-3); }
+.rc-fame .lbl { font-family: var(--cond); font-weight: 600; color: var(--signal); font-size: 13px; margin-bottom: 6px; }
+.rc-fame ul { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 6px; }
+.rc-fame li { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 10px; font-size: 14px; }
+.fame-new { font-family: var(--cond); font-weight: 700; font-size: 11px; color: #121826; background: #f5d34a; border-radius: 4px; padding: 2px 6px; }
+.link-btn { background: none; border: 0; padding: 0; color: var(--ally); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }

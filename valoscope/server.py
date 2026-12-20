@@ -102,6 +102,8 @@ def make_server(service, web_dir: str, config: dict, save_config, port: int = 0,
                                                       q.get("agent", ""), q.get("match", "")))
                 if u.path == "/api/deaths":
                     return self._json(service.deaths(q.get("queue", "all"), int(q.get("limit", 50)), q.get("match", "")))
+                if u.path == "/api/fame":
+                    return self._json(service.fame(q.get("queue", "all"), q.get("scope", "me")))
                 if u.path == "/api/teammates":
                     return self._json(service.teammates(q.get("queue", "all"), int(q.get("limit", 200))))
                 if u.path.startswith("/api/match/"):
