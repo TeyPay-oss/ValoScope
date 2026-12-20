@@ -126,6 +126,64 @@ Everything lives in `%APPDATA%\ValoScope\`: `valoscope.sqlite` (your matches, RR
 - **Connections:** the Riot Client and Riot's game servers (with your own login, like the game itself), valorant-api.com for names and images, and GitHub to check for updates. These services see your IP address, as with any website.
 - **Delete everything:** close ValoScope and delete the folder `%APPDATA%\ValoScope\`. Copied diagnostics contain no names, IDs or user paths.
 
+### How it works
+
+ValoScope is a Python backend plus a web interface. Both run locally and are packed into a single `.exe`.
+
+**Languages and libraries**
+- **Python 3.12** for the backend, with `requests` (HTTP), `pywebview` (app window) and `pyooz` (Oodle decompressor for replays)
+- **JavaScript, HTML and CSS** without a framework for the interface; charts and maps are drawn directly as SVG
+- **SQLite** as the local database
+- Interface in English, German, French and Russian
+
+**Connections**
+
+```
+Riot Client (local) ──┐
+Riot game servers ────┼──► Python backend ──► SQLite (%APPDATA%\ValoScope)
+valorant-api.com ─────┤          │
+GitHub (updates) ─────┘          ▼
+                      HTTP server on 127.0.0.1
+                                 │
+                                 ▼
+                App window (pywebview / WebView2)
+```
+
+- ValoScope reads the lockfile of the running Riot Client to get a local login and uses it to query Riot's game servers (rank, match history, live match, parties).
+- A small HTTP server serves the interface and a JSON API. It only listens on `127.0.0.1`, only accepts requests for `127.0.0.1`/`localhost`, and changes additionally require the `X-ValoScope` header.
+- `pywebview` opens a normal Windows window using Microsoft's WebView2 (Edge engine). The overlay is a second, always-on-top window.
+- No server of its own, no telemetry.
+
+**Backend (`valoscope/`)**
+
+| File | Purpose |
+|---|---|
+| `riot.py` | Lockfile, login, region, all Riot endpoints, rate limit |
+| `service.py` | Game state, live match, parties, history sync, stats queries |
+| `server.py` | Local HTTP server and JSON API |
+| `db.py` | SQLite schema and queries |
+| `content.py` | Agents, maps, ranks and images from valorant-api.com (cached) |
+| `analysis.py` | Metrics from match details (ADR, ACS, KAST, FK/FD, 3K+) |
+| `coach.py` | Agent coach with rule-based tips |
+| `deaths.py` | Death analysis (headshots, one-taps, weapons, distance, positions) |
+| `scout.py` | Scouting: profile from recent matches compared with the lobby |
+| `prediction.py` | Win chance from rank, momentum, act win rate and form |
+| `insights.py` | Post-match recap, win-chance accuracy, shared matches |
+| `replay.py`, `ue_replay.py` | Valorant replays (`.vrf`): Unreal Engine 5 network stream, objects with positions |
+| `utility.py` | Detect utility, assign the caster, rate smokes and support |
+| `updater.py` | Update check on GitHub, checksum, replacing the exe |
+| `i18n.py` | Translations of backend texts |
+| `mock.py` | Demo mode with simulated data |
+
+**Frontend (`web/`)**: `index.html` (layout, startup animation), `app.js` (all pages, charts, overlay), `style.css` (design, animations), `i18n.js` (translations). The interface gets all data via `fetch` from the local API.
+
+**Building the `.exe`**
+- **PyInstaller** packs Python, all libraries, the `web/` folder and the icon into one file: `--onefile --noconsole --icon assets/valoscope.ico`.
+- Locally with `BUILD_EXE.bat` (builds `dist\ValoScope.exe` and the SHA-256 checksum).
+- Automatically via GitHub Actions: when a new version number in `valoscope/version.py` lands on `main`, GitHub builds the exe on Windows, checks the translations and creates the release with the exe, checksum and `RELEASE_NOTES.md`.
+- `tools/make_icon.py` generates the icons from the SVG sources in `assets/`.
+- The exe isn't code-signed, so Windows shows a SmartScreen warning on first start.
+
 ### Troubleshooting
 
 - **"No lockfile found"**: the Riot Client isn't running.
@@ -268,34 +326,61 @@ Nach jedem Match synchronisiert die App automatisch, etwa 45 Sekunden nach Spiel
 
 ### Wie es funktioniert
 
+ValoScope besteht aus einem Python-Backend und einer Weboberfläche. Beides läuft lokal und wird zu einer einzigen `.exe` gepackt.
+
+**Sprachen und Bibliotheken**
+- **Python 3.12** für das Backend, mit `requests` (HTTP), `pywebview` (App-Fenster) und `pyooz` (Oodle-Entpacker für Replays)
+- **JavaScript, HTML und CSS** ohne Framework für die Oberfläche; Diagramme und Karten werden direkt als SVG gezeichnet
+- **SQLite** als lokale Datenbank
+- Oberfläche auf Deutsch, Englisch, Französisch und Russisch
+
+**Verbindungen**
+
 ```
-Riot Client (lokal)          Riot-Server (pd / glz / shared)        valorant-api.com
-  lockfile → Token  ───────►  Rang, Match-History, Live-Match  ◄──   Namen, Icons
-         │                              │
-         └──────── valoscope/riot.py ───┘
-                         │
-                 valoscope/service.py   ← Status-Polling, Live-Match, Sync, Statistiken
-                         │                  analysis.py (KAST, ADR, FK …), db.py (SQLite)
-                 valoscope/server.py    ← lokale JSON-API auf 127.0.0.1
-                         │
-                 web/ (HTML/CSS/JS)     ← Oberfläche im pywebview-Fenster
+Riot Client (lokal) ──┐
+Riot-Spielserver ─────┼──► Python-Backend ──► SQLite (%APPDATA%\ValoScope)
+valorant-api.com ─────┤          │
+GitHub (Updates) ─────┘          ▼
+                      HTTP-Server auf 127.0.0.1
+                                 │
+                                 ▼
+                App-Fenster (pywebview / WebView2)
 ```
+
+- Aus der Lockfile des laufenden Riot Clients holt sich ValoScope eine lokale Anmeldung und fragt damit Riots Spielserver ab (Rang, Match-Historie, Live-Match, Partys).
+- Ein kleiner HTTP-Server liefert die Oberfläche und eine JSON-API aus. Er lauscht nur auf `127.0.0.1`, nimmt nur Anfragen unter `127.0.0.1`/`localhost` an, und Änderungen brauchen zusätzlich den Header `X-ValoScope`.
+- `pywebview` öffnet ein normales Windows-Fenster mit Microsofts WebView2 (Edge-Engine). Das Overlay ist ein zweites Fenster, das im Vordergrund bleibt.
+- Kein eigener Server, keine Telemetrie.
+
+**Backend (`valoscope/`)**
 
 | Datei | Inhalt |
 |---|---|
-| `valoscope/riot.py` | Lockfile, Token, Region, alle Riot-Endpunkte, Rate-Limit |
-| `valoscope/service.py` | Spielstatus, Live-Match, History-Sync, Statistik-Abfragen |
-| `valoscope/analysis.py` | Auswertung der Match-Details (ADR, ACS, KAST, FK/FD, 3K+) |
-| `valoscope/coach.py` | Agenten-Coach (Vergleich mit gleichem Agenten, regelbasierte Hinweise) |
-| `valoscope/deaths.py` | Todes-Analyse (Kopftreffer, One-Taps, Waffen, Distanz, Positionen) |
-| `valoscope/replay.py` | Replay-Datei: Kopf (Match-ID, Zeit, Map), Chunks, Ereignisse, Oodle-Entpacken |
-| `valoscope/ue_replay.py` | Unreal-Netzwerkstrom: Frames, Pakete, Bunches, Objekt-IDs, Actor-Spawns mit Position |
-| `valoscope/prediction.py` | Siegchance: Faktoren, Gewichte, logistische Kurve |
-| `valoscope/scout.py` | Gegner-Scouting: Profil aus den letzten Matches, Vergleich mit der Lobby, Hinweise |
-| `valoscope/utility.py` | Utility erkennen, Werfer zuordnen, Smokes und Support bewerten, Hinweise |
-| `valoscope/db.py` | SQLite-Schema |
-| `valoscope/mock.py` | Demo-Modus mit simulierten Daten |
-| `web/app.js` | Oberfläche (ohne externe Bibliotheken) |
+| `riot.py` | Lockfile, Anmeldung, Region, alle Riot-Endpunkte, Rate-Limit |
+| `service.py` | Spielstatus, Live-Match, Partys, History-Sync, Statistik-Abfragen |
+| `server.py` | Lokaler HTTP-Server und JSON-API |
+| `db.py` | SQLite-Schema und Abfragen |
+| `content.py` | Agenten, Maps, Ränge und Bilder von valorant-api.com (zwischengespeichert) |
+| `analysis.py` | Kennzahlen aus den Match-Details (ADR, ACS, KAST, FK/FD, 3K+) |
+| `coach.py` | Agenten-Coach mit regelbasierten Hinweisen |
+| `deaths.py` | Todes-Analyse (Kopftreffer, One-Taps, Waffen, Distanz, Positionen) |
+| `scout.py` | Scouting: Profil aus den letzten Matches im Vergleich zur Lobby |
+| `prediction.py` | Siegchance aus Rang, Momentum, Act-Siegquote und Form |
+| `insights.py` | Rückblick nach dem Match, Prüfung der Siegchance, gemeinsame Matches |
+| `replay.py`, `ue_replay.py` | Valorant-Replays (`.vrf`): Unreal-Engine-5-Netzwerkstrom, Objekte mit Position |
+| `utility.py` | Utility erkennen, Werfer zuordnen, Smokes und Support bewerten |
+| `updater.py` | Update-Prüfung auf GitHub, Prüfsumme, Austausch der Exe |
+| `i18n.py` | Übersetzungen der Texte aus dem Backend |
+| `mock.py` | Demo-Modus mit simulierten Daten |
+
+**Frontend (`web/`)**: `index.html` (Grundgerüst, Startanimation), `app.js` (alle Seiten, Diagramme, Overlay), `style.css` (Design, Animationen), `i18n.js` (Übersetzungen). Die Oberfläche holt alle Daten per `fetch` von der lokalen API.
+
+**Bau der `.exe`**
+- **PyInstaller** packt Python, alle Bibliotheken, den Ordner `web/` und das Icon in eine Datei: `--onefile --noconsole --icon assets/valoscope.ico`.
+- Lokal mit `BUILD_EXE.bat` (baut `dist\ValoScope.exe` und die SHA-256-Prüfsumme).
+- Automatisch über GitHub Actions: Landet eine neue Versionsnummer in `valoscope/version.py` auf `main`, baut GitHub die Exe unter Windows, prüft die Übersetzungen und legt das Release mit Exe, Prüfsumme und `RELEASE_NOTES.md` an.
+- Die Icons erzeugt `tools/make_icon.py` aus den SVG-Vorlagen in `assets/`.
+- Die Exe ist nicht signiert, deshalb zeigt Windows beim ersten Start eine SmartScreen-Warnung.
 
 ### Neue Version veröffentlichen
 
