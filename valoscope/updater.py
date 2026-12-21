@@ -16,7 +16,7 @@ import time
 
 from .version import EXE_ASSET, GITHUB_REPO, SHA_ASSET, __version__
 
-CHECK_EVERY = 6 * 3600
+CHECK_EVERY = 30 * 60      # auch im laufenden Betrieb; GitHub erlaubt 60 Abfragen pro Stunde
 
 
 def parse_version(v: str) -> tuple:
@@ -53,6 +53,8 @@ class Updater:
             "current": __version__, "repo": GITHUB_REPO, "configured": bool(GITHUB_REPO) or demo,
             "latest": None, "available": False, "notes": "", "url": "", "published": "",
             "checked": 0, "checking": False, "error": None, "phase": "idle", "progress": 0,
+            # Fenster von selbst öffnen (in der Demo nur zum Testen)
+            "announce": not demo or os.environ.get("VALOSCOPE_DEMO_UPDATE") == "1",
             "can_install": bool(frozen_exe()) and sys.platform == "win32" and not demo,
         }
         self._release = None
@@ -60,7 +62,8 @@ class Updater:
     # ------------------------------------------------------------------ Prüfen
     def check(self, force: bool = False) -> dict:
         with self.lock:
-            if self.state["checking"] or (not force and time.time() - self.state["checked"] < CHECK_EVERY):
+            # Läuft schon ein Update oder wartet es auf den Neustart, bleibt der Stand, wie er ist
+            if self.state["checking"] or self.state["phase"] in ("download", "ready") or (not force and time.time() - self.state["checked"] < CHECK_EVERY):
                 return dict(self.state)
             self.state.update(checked=time.time(), checking=True)
         try:
@@ -95,7 +98,7 @@ class Updater:
         newer = parse_version(latest) > parse_version(__version__)
         self._release = {"exe": assets.get(EXE_ASSET), "sha": assets.get(SHA_ASSET)}
         self._set(latest=latest, available=newer and not rel.get("draft") and not rel.get("prerelease"),
-                  notes=(rel.get("body") or "")[:6000], url=rel.get("html_url") or "",
+                  notes=(rel.get("body") or "")[:12000], url=rel.get("html_url") or "",
                   published=(rel.get("published_at") or "")[:10], error=None)
         if newer:
             self.log(f"Update verfügbar: {__version__} -> {latest}")

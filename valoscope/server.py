@@ -97,7 +97,10 @@ def make_server(service, web_dir: str, config: dict, save_config, port: int = 0,
                 if u.path == "/api/coach":
                     return self._json(service.coach(q.get("agent", ""), q.get("queue", "all"), int(q.get("limit", 100))))
                 if u.path == "/api/update":
-                    return self._json(updater.check(force=q.get("force") == "1"))
+                    force = q.get("force") == "1"
+                    if not force and not config.get("update_check", True):      # automatische Suche ist aus
+                        return self._json(dict(updater.state))
+                    return self._json(updater.check(force=force))
                 if u.path == "/api/utility":
                     return self._json(service.utility(q.get("queue", "all"), int(q.get("limit", 50)),
                                                       q.get("agent", ""), q.get("match", ""), side))

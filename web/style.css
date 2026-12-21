@@ -533,7 +533,7 @@ svg.umap .u-smoke:not(.mine) { stroke-dasharray: 1 .7; }
 @keyframes pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .update-pill .dot { animation: none; } }
 .update-pill.hidden { display: none; }
-.upd { max-width: 560px; }
+.modal-box:has(.upd) { width: min(640px, 100%); }
 .upd-notes { margin: 18px 0; max-height: 320px; overflow: auto; padding: 14px 16px; background: var(--ink); border-radius: 8px; line-height: 1.55; font-size: 14px; }
 .upd-notes h4 { margin: 10px 0 4px; font-family: var(--display); font-size: 14px; }
 .upd-notes p { margin: 4px 0; }

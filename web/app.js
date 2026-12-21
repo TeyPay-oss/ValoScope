@@ -1723,7 +1723,7 @@ async function renderSettings() {
       <div class="setting"><div><div>${t("Version {v}", { v: esc(u.current) })}</div><div class="desc" id="s-upd-msg">${updateMsg(u)}</div></div>
         <button class="btn" id="s-upd" ${u.configured ? "" : "disabled"}>${t("Nach Updates suchen")}</button></div>
       <div class="setting"><div><div>${t("Diagnose kopieren")}</div><div class="desc">${t("Kopiert Version, Status und die letzten Log-Zeilen in die Zwischenablage, ohne Namen, IDs und Benutzerpfade. Hilft bei der Fehlersuche.")}</div><div class="sync-msg" id="s-diag-msg"></div></div><button class="btn" id="s-diag">${t("Kopieren")}</button></div>
-      <div class="setting"><div><div>${t("Beim Start nach Updates suchen")}</div><div class="desc">${t("Fragt bei GitHub die neueste Version ab. Installiert wird nur, wenn du es bestätigst.")}</div></div>
+      <div class="setting"><div><div>${t("Automatisch nach Updates suchen")}</div><div class="desc">${t("Fragt beim Start und danach alle 30 Minuten bei GitHub nach. Ist eine neue Version da, öffnet sich ein Fenster, aber nie während eines Matches. Installiert wird nur, wenn du es bestätigst.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="update_check" ${c.update_check !== false ? "checked" : ""}><span></span></label></div>
       <div class="legal">${t("ValoScope nutzt wie VALORANT-rank-yoinker die lokale Riot-Client-API und inoffizielle Riot-Endpunkte. Es liest keinen Spielspeicher und verändert nichts am Spiel. Riot unterstützt das nicht offiziell, die Nutzung erfolgt auf eigenes Risiko. Spieler im Streamer-Modus bleiben anonym.")}</div>
       <div class="legal">${t("Mit KI erstellt: Idee, Tests und Entscheidungen von TeyPay-oss, Code und Texte von einem KI-Assistenten (Claude von Anthropic).")}</div>
@@ -1824,29 +1824,38 @@ async function checkUpdate(force = false) {
   if (u.available) { pill.innerHTML = `<span class="dot"></span>${t("Update {v}", { v: esc(u.latest) })}`; pill.title = t("Was ist neu?"); }
   return u;
 }
+// Release-Notizen stehen erst auf Englisch, dann unter "### Deutsch". Gezeigt wird nur die eigene Sprache.
+function notesInLang(text) {
+  const parts = (text || "").split(/^###\s+Deutsch\s*$/m);
+  if (parts.length < 2) return text || "";
+  return LANG === "de" ? parts[1].split(/^---\s*$/m)[0] : parts[0];
+}
+const inlineMd = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
 function notesHtml(text) {
   const out = []; let list = false;
-  for (const raw of (text || "").split(/\r?\n/)) {
+  for (const raw of notesInLang(text).split(/\r?\n/)) {
     const line = raw.trim();
+    if (/^-{3,}$/.test(line)) continue;
     const li = line.match(/^[-*]\s+(.*)/);
-    if (li) { if (!list) { out.push("<ul>"); list = true; } out.push(`<li>${esc(li[1])}</li>`); continue; }
+    if (li) { if (!list) { out.push("<ul>"); list = true; } out.push(`<li>${inlineMd(li[1])}</li>`); continue; }
     if (list) { out.push("</ul>"); list = false; }
     if (!line) continue;
     const h = line.match(/^#{1,4}\s+(.*)/);
-    out.push(h ? `<h4>${esc(h[1])}</h4>` : `<p>${esc(line)}</p>`);
+    out.push(h ? `<h4>${inlineMd(h[1])}</h4>` : `<p>${inlineMd(line)}</p>`);
   }
   if (list) out.push("</ul>");
   return out.join("") || `<p class="muted">${t("Keine Änderungsnotizen.")}</p>`;
 }
 function updateActions(u) {
+  const later = `<button class="btn ghost" id="upd-later">${t("Später")}</button>`;
   if (!u.can_install) {
     return `<div class="muted" style="font-size:13px">${t("Automatische Updates gibt es nur in der ValoScope.exe.")}</div>
-      ${u.url ? `<a class="btn" href="${esc(u.url)}" target="_blank" rel="noopener">${t("Auf GitHub ansehen")}</a>` : ""}`;
+      ${u.url ? `<a class="btn" href="${esc(u.url)}" target="_blank" rel="noopener">${t("Auf GitHub ansehen")}</a>` : ""}${later}`;
   }
   if (u.phase === "download") return `<div class="upd-progress"><div class="bar"><div style="width:${u.progress}%"></div></div><span class="num">${u.progress}%</span></div><div class="muted" style="font-size:13px">${t("Wird heruntergeladen und geprüft …")}</div>`;
-  if (u.phase === "ready") return `<div class="muted" style="font-size:13px">${t("Update installiert. Beim Neustart wird die neue Version geöffnet, deine Daten bleiben erhalten.")}</div><button class="btn primary" id="upd-restart">${t("Jetzt neu starten")}</button>`;
+  if (u.phase === "ready") return `<div class="muted" style="font-size:13px">${t("Update installiert. Beim Neustart wird die neue Version geöffnet, deine Daten bleiben erhalten.")}</div><button class="btn primary" id="upd-restart">${t("Jetzt neu starten")}</button>${later}`;
   const err = u.phase === "error" && UPDATE_ERR[u.error] ? `<div class="upd-err">${t(UPDATE_ERR[u.error])}</div>` : "";
-  return `${err}<button class="btn primary" id="upd-install">${t("Jetzt aktualisieren")}</button>${u.url ? `<a class="btn ghost" href="${esc(u.url)}" target="_blank" rel="noopener">${t("Auf GitHub ansehen")}</a>` : ""}`;
+  return `${err}<button class="btn primary" id="upd-install">${t("Jetzt aktualisieren")}</button>${later}${u.url ? `<a class="btn ghost" href="${esc(u.url)}" target="_blank" rel="noopener">${t("Auf GitHub ansehen")}</a>` : ""}`;
 }
 function showUpdate() {
   const u = S.update;
@@ -1859,6 +1868,7 @@ function showUpdate() {
   bindUpdate();
 }
 function bindUpdate() {
+  $("#upd-later")?.addEventListener("click", closeModal);
   $("#upd-install")?.addEventListener("click", async () => { S.update = await post("update/install"); refreshUpdateBox(); pollUpdate(); });
   $("#upd-restart")?.addEventListener("click", async () => {
     $("#upd-actions").innerHTML = `<div class="muted">${t("ValoScope startet neu …")}</div>`;
@@ -1866,6 +1876,15 @@ function bindUpdate() {
   });
 }
 function refreshUpdateBox() { const box = $("#upd-actions"); if (box) { box.innerHTML = updateActions(S.update); bindUpdate(); } }
+// Neue Version im laufenden Betrieb: Fenster von selbst öffnen, je Version einmal pro Programmstart.
+// Nicht während Agentenauswahl oder Match und nicht über ein offenes Fenster; dann, sobald wieder Platz ist.
+function announceUpdate() {
+  const u = S.update;
+  if (!u || !u.available || !u.announce || u.phase !== "idle" || S.updateShown === u.latest) return;
+  if (["PREGAME", "INGAME"].includes(S.status?.state) || $("#splash") || $(".confirm") || !$("#modal").classList.contains("hidden")) return;
+  S.updateShown = u.latest;
+  showUpdate();
+}
 async function pollUpdate() {
   while (S.update && S.update.phase === "download") {
     await sleep(500);
@@ -1873,7 +1892,7 @@ async function pollUpdate() {
     refreshUpdateBox();
   }
 }
-$("#update-pill").addEventListener("click", showUpdate);
+$("#update-pill").addEventListener("click", () => { S.updateShown = S.update?.latest; showUpdate(); });
 
 // ================================================================== Start
 $$("#nav button").forEach((b) => b.addEventListener("click", () => go(b.dataset.section)));
@@ -1957,5 +1976,6 @@ if (IS_OVERLAY) runOverlay(); else (async () => {
       if (u && u.checked && !u.checking) break;
     }
   })();
-  setInterval(() => checkUpdate(), 3600 * 1000);
+  setInterval(() => checkUpdate(), 5 * 60 * 1000);      // fragt nur das eigene Backend, das höchstens alle 30 min GitHub fragt
+  setInterval(announceUpdate, 2000);
 })();
