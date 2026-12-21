@@ -453,6 +453,9 @@ def demo_replay(md: dict, me: str, codes: dict) -> dict:
                         d = (1 if team == "Red" else -1) * r.uniform(110, 260)
                         e = {"edge": "bulge", "fix": [x + d, y], "shift": round(abs(d))} if r.random() < 0.45 else {"edge": "flush"}
                         util[-1]["edge"] = [e, e]
+        for u in util:      # Demo: manche Fallen lösen aus
+            if u["cat"] == "trap" and u["t"] >= t0 and r.random() < 0.3:
+                u["hits"] = [round(u["t"] + r.uniform(4, 40), 2)]
         t0 += 30 + last + r.uniform(6, 12)
     util.sort(key=lambda u: u["t"])
     return {"v": 3, "match_id": md["matchInfo"]["matchId"], "recorded_at": "", "map": md["matchInfo"]["mapId"],

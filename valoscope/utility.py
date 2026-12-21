@@ -20,7 +20,7 @@ from statistics import median
 from .deaths import attacking_team
 from .i18n import nf, tr
 
-VERSION = 10  # bei Änderungen an der Extraktion hochzählen -> Cache wird neu aufgebaut
+VERSION = 11  # bei Änderungen an der Extraktion hochzählen -> Cache wird neu aufgebaut
 
 # Codename im Spiel -> Anzeigename (Rückfall, wenn valorant-api.com keinen assetPath liefert)
 CODENAMES = {
@@ -242,6 +242,28 @@ SMOKE_RADIUS = {"Gumshoe": 375, "Sarge": 415, "Wraith": 410, "Iris": 400, "Mage"
                 "Rift": 475, "Pandemic": 450}
 DEFAULT_RADIUS = 420
 
+# Eigene Zeitfenster je Fähigkeit: Sekunden ab Entstehen des Objekts, in denen sie wirkt, plus kurze Reaktionszeit
+# (Wirkdauern aus dem Riot-Wiki, Stand 13.11, abgeglichen mit den Objekt-Laufzeiten aus Replays)
+WINDOWS = {
+    ("Breach", "Ability1"): 3.5, ("Breach", "Ability2"): 4.3, ("Phoenix", "Ability2"): 2.8, ("Stealth", "Ability1"): 2.8,
+    ("Guide", "Ability2"): 3.0, ("Guide", "Ability1"): 6.5, ("Grenadier", "Ability1"): 3.5, ("Wraith", "Ability1"): 4.0,
+    ("Vampire", "Grenade"): 3.0, ("Sprinter", "Ability1"): 4.0, ("Iris", "Grenade"): 6.0, ("Cashew", "Ability1"): 4.0,
+    ("AggroBot", "Ability1"): 7.0, ("AggroBot", "Ability2"): 4.5, ("Paprika", "Ability1"): 4.5, ("Paprika", "Ability2"): 4.0,
+    ("Mage", "Grenade"): 3.0, ("Sequoia", "Ability1"): 5.0, ("BountyHunter", "Ability1"): 5.0,
+    ("Hunter", "Ability2"): 6.0, ("Hunter", "Grenade"): 9.0, ("BountyHunter", "Ability2"): 6.0,
+    ("BountyHunter", "Grenade"): 6.0, ("Cashew", "Grenade"): 8.0, ("Terra", "Grenade"): 3.6,
+}
+# Abklingzeit in s (Riot-Wiki, 13.11): Fähigkeiten, die sich in der Runde wieder aufladen
+RECHARGE = {("Hunter", "Ability2"): 50, ("BountyHunter", "Ability2"): 50, ("Breach", "Ability2"): 50,
+            ("Grenadier", "Ability2"): 50, ("Cable", "Ability2"): 50, ("Wraith", "Ability2"): 40,
+            ("Smonk", "Ability2"): 40, ("Mage", "Ability2"): 30}
+# Wächter, deren Fallen beim Auslösen ein geprüftes Signal im Replay hinterlassen
+TRAPPERS = {"Killjoy", "Gumshoe", "Deadeye", "Nox"}
+TRAP_ACTORS = ("Gumshoe_4_TripWire_C", "Killjoy_Q_StealthAlarmbot", "Deadeye_E_Trap", "Nox_WallTrap", "Nox_BarbedWire_C",
+               "Nox_StealthingTrap_Flash")
+EARLY_GONE = 12.0    # Smoke weg, dann binnen so vielen Sekunden der erste Kampf an derselben Stelle
+SPOT_RADIUS = 300    # 3 m: gilt als dieselbe Stelle
+
 _CODE_RE = re.compile(r"/Game/Characters/([^/]+)/")
 
 
@@ -291,6 +313,26 @@ def pretty(name: str, code: str) -> str:
 
 
 # ============================================================================ 1. Extraktion
+def trap_signals(name: str, t0: float, end: float, ups: list[float], deaths: list[float]) -> list[float]:
+    """Zeitpunkte, zu denen eine Falle ausgelöst oder zerstört wurde.
+
+    Stirbt der Besitzer, schaltet das Spiel seine Geräte binnen 0,01 s ab: Updates direkt nach einem Tod zählen nicht.
+    Updates im Moment des Verschwindens zählen auch nicht (Einsammeln und Rundenende sehen genauso aus)."""
+    def ok(t):
+        i = bisect.bisect_right(deaths, t + 0.02)
+        return t - t0 > 3.0 and end - t > 0.1 and not (i and t - deaths[i - 1] < 0.04)
+    if "StealthAlarmbot" in name:      # sendet jede Sekunde ein Lebenszeichen; beim Losrollen viele kurz nacheinander
+        last = [t for t in ups if ok(t) and end - t < 2.5]
+        return [round(last[0], 2)] if len(last) >= 7 else []
+    if not (any(k in name for k in TRAP_ACTORS) or "Killjoy_E_Turret" in name):
+        return []
+    out = []
+    for t in ups:
+        if ok(t) and (not out or t - out[-1] > 1.0):
+            out.append(round(t, 2))
+    return out[:20]
+
+
 def extract(path: str) -> dict:
     from .replay import ReplayFile
     from .ue_replay import ActorTracker
@@ -302,7 +344,8 @@ def extract(path: str) -> dict:
 
     def on_bunch(act, _d):
         # Fähigkeiten-Objekte der Spieler bekommen beim Einsatz ein Update -> Werfer erkennbar
-        if act["archetype"].startswith("Ability_"):
+        # Fallen melden sich, wenn sie auslösen, zerstört oder abgeschaltet werden
+        if act["archetype"].startswith("Ability_") or any(k in act["archetype"] for k in TRAP_ACTORS):
             updates[id(act)].append(tracker.time)
     tracker._read_blocks = on_bunch
     for _s, _e, data in rf.stream_blocks():
@@ -324,6 +367,10 @@ def extract(path: str) -> dict:
     deaths = [e["time_ms"] / 1000 for e in events if e["type"] == "death"]
     plants = [e["time_ms"] / 1000 for e in events if e["type"] == "plant"]
 
+    # Killjoys Turm: das Angriffs-Objekt entsteht mit dem Turm und bekommt bei jedem Feuerstoß ein Update
+    turret_fire = {round(a["t"], 1): updates.get(id(a), []) for a in tracker.actors
+                   if a["archetype"].startswith("Ability_Killjoy_E_TurretAttack")}
+
     raw = []
     projectiles = defaultdict(list)   # Codename -> [(Startzeit, Endzeit)]
     for a in tracker.actors:
@@ -339,7 +386,11 @@ def extract(path: str) -> dict:
         if cat is None or a["t"] < 1.0:   # vorbereitete Objekte vom Matchstart sind keine Einsätze
             continue
         end = a["closed"] if a["closed"] is not None else end_time
-        raw.append({"t": round(a["t"], 2), "end": round(end, 2), "code": code, "cat": cat,
+        ups = updates.get(id(a), [])
+        if "Killjoy_E_Turret" in a["archetype"]:
+            ups = turret_fire.get(round(a["t"], 1), [])
+        hits = trap_signals(a["archetype"], a["t"], end, ups, deaths)
+        raw.append({**({"hits": hits} if hits else {}), "t": round(a["t"], 2), "end": round(end, 2), "code": code, "cat": cat,
                     "name": pretty(a["archetype"], code), "obj": a["archetype"], "cast": at_caster(a["archetype"]),
                     "slot": slot_of(a["archetype"]),
                     "x": round(a["loc"][0], 1), "y": round(a["loc"][1], 1), "z": round(a["loc"][2], 1)})
@@ -352,6 +403,8 @@ def extract(path: str) -> dict:
         mate = next((u for u in raw if u["code"] == sw["code"] and "wire" in u["obj"].lower()
                      and abs(u["t"] - sw["t"]) < 0.1 and "x2" not in u), None)
         if mate:
+            if sw.get("hits"):
+                mate["hits"] = sorted(set(mate.get("hits", []) + sw["hits"]))
             mate["x1"], mate["y1"], mate["x2"], mate["y2"] = mate["x"], mate["y"], sw["x"], sw["y"]
             mate["x"], mate["y"] = round((mate["x"] + sw["x"]) / 2, 1), round((mate["y"] + sw["y"]) / 2, 1)
 
@@ -370,6 +423,8 @@ def extract(path: str) -> dict:
                 break
         if dup:
             dup["end"] = max(dup["end"], u["end"])
+            if u.get("hits"):
+                dup["hits"] = sorted(set(dup.get("hits", []) + u["hits"]))
         else:
             util.append(u)
 
@@ -555,7 +610,7 @@ def evaluate(rep: dict, md: dict, me: str, agent_code_of: dict) -> dict:
         it = {"t": u["t"], "end": u["end"], "round": r, "rt": round(rt, 1), "dur": round(u["end"] - u["t"], 1),
               "code": u["code"], "cat": u["cat"], "name": u["name"], "x": u["x"], "y": u["y"],
               "cast": u.get("cast"), "buy": rt < 0, "slot": u.get("slot"), "x1": u.get("x1"), "y1": u.get("y1"), "x2": u.get("x2"), "y2": u.get("y2"),
-              "owner": owner, "mine": owner == me, "ally": team == my_team, "side": side,
+              "hits": u.get("hits"), "owner": owner, "mine": owner == me, "ally": team == my_team, "side": side,
               "post_plant": r in plant_rt and rt > plant_rt[r]}
         if u["cat"] == "smoke":
             _rate_smoke(it, snaps, team, team_of, SMOKE_RADIUS.get(u["code"], DEFAULT_RADIUS))
@@ -566,13 +621,66 @@ def evaluate(rep: dict, md: dict, me: str, agent_code_of: dict) -> dict:
                     it.update(edge=e["edge"], fix=e.get("fix"), shift=e.get("shift"))
         elif u["cat"] in RATED:
             window, radius = RATED[u["cat"]]
+            window = WINDOWS.get((u["code"], u.get("slot")), window)
+            if u["cat"] in ("damage", "slow") and (u["code"], u.get("slot")) not in WINDOWS:
+                window = min(12.0, max(3.0, it["dur"] + 0.5))      # Flächen wirken, solange sie liegen
             if window is None:                    # Fallen: solange sie stehen (höchstens 60 s)
                 window = min(60.0, max(3.0, it["dur"]))
             _rate_support(it, snaps, team, team_of, window=window, radius=radius)
         items.append(it)
-    return {"items": items, "rounds": n_rounds, "mirror_skipped": mirror_skipped, "my_team": my_team, "my_code": my_code,
+    for it in items:      # fürs Frontend: hat die Falle ausgelöst?
+        it["hit"] = bool(it.get("hits"))
+    spawn = rep["spawns"][attack_spawn] if attack_spawn is not None else None
+    ctx = _round_context(items, snaps, rounds, starts, offs, me, my_team, my_code, spawn, team_of)
+    return {"ctx": ctx, "items": items, "rounds": n_rounds, "mirror_skipped": mirror_skipped, "my_team": my_team, "my_code": my_code,
             "first_kill_rt": first_kill_rt, "plant_rt": plant_rt, "map": (md.get("matchInfo") or {}).get("mapId"),
             "won": [rnd.get("winningTeam") == my_team for rnd in rounds]}
+
+
+def _round_context(items, snaps, rounds, starts, offs, me, my_team, my_code, spawn, team_of) -> list[dict]:
+    """Je Runde: wann und wo bin ich gestorben, was hatten meine Fallen bis dahin bewirkt, lag im Angriff eine hinten?"""
+    out = []
+    for i, rnd in enumerate(rounds):
+        r = rnd.get("roundNum", i)
+        if r >= len(starts):
+            continue
+        rs = [s for s in snaps if s["round"] == r]
+        end = max([s["t"] for s in rs], default=starts[r])
+        if r + 1 < len(starts):
+            end = max(end, starts[r + 1] - 7.0)
+        mine = [it for it in items if it["mine"] and it["round"] == r]
+        dead = next((s for s in rs if s["victim"] == me), None)
+        attack = attacking_team(r) == my_team
+        order = [s["victim"] for s in rs if team_of(s["victim"]) == my_team]
+        c = {"round": r, "order": order.index(me) + 1 if me in order else None, "attack": attack, "died": round(dead["rt"], 1) if dead else None, "alive_to": dead["t"] if dead else end}
+        if my_code in TRAPPERS:
+            t_end = c["alive_to"]
+            # Turm, Bot, Draht, Falle; der Schwarm zählt erst mit einem Kill, die Kamera mit einem Treffer
+            traps = [it for it in mine if it["cat"] == "trap" and it["t"] < t_end]
+            c["traps"] = len(traps)
+            hit = any(h < t_end for it in traps for h in it.get("hits") or [])
+            for it in mine:
+                if it["t"] >= t_end:
+                    continue
+                if it["code"] == "Deadeye" and it["cat"] == "slow" or it["name"].endswith("TrackingDart") \
+                        or it["code"] == "Nox" and it["cat"] == "wall":
+                    hit = True          # entsteht nur, wenn die Falle ausgelöst bzw. der Pfeil getroffen hat
+                if it["cat"] in ("damage", "slow") and it.get("conv"):
+                    hit = True
+            c["effect"] = hit
+            loc = dead["locs"].get(me) if dead else None
+            if loc and traps:
+                c["far"] = round(min(math.dist(loc, (it["x"], it["y"])) for it in traps) / 100, 1)
+            if attack and spawn:
+                pl = rnd.get("plantLocation") or {}
+                ref = (pl["x"], pl["y"]) if rnd.get("plantRoundTime") and pl.get("x") else None
+                if not ref and rs:
+                    al = [p for sub, p in rs[0]["locs"].items() if team_of(sub) == my_team]
+                    ref = (sum(p[0] for p in al) / len(al), sum(p[1] for p in al) / len(al)) if al else None
+                if ref:
+                    c["flank"] = any(math.dist((it["x"], it["y"]), spawn) < math.dist(ref, spawn) - 800 for it in traps)
+        out.append(c)
+    return out
 
 
 def _rate_smoke(it, snaps, team, team_of, radius):
@@ -611,6 +719,14 @@ def _rate_smoke(it, snaps, team, team_of, radius):
                 won += 1
             else:
                 lost += 1
+    # Zu früh: in der Standzeit kein Kampf in der Nähe, aber kurz nach dem Verschwinden
+    def near(s):
+        vl = s["locs"].get(s["victim"])
+        return vl and math.hypot(vl[0] - c[0], vl[1] - c[1]) < radius * 3.5
+    if not any(near(s) for s in active):
+        late = [s["t"] - it["end"] for s in snaps if s["round"] == it["round"] and s["t"] > it["end"] and near(s)]
+        if late and min(late) <= EARLY_GONE:
+            it["gone"] = round(min(late), 1)
     it.update({"blocked": blocked, "pairs": pairs, "thru_death": thru_death, "thru_kill": thru_kill,
                "won": won, "lost": lost, "pos": round(sum(pos) / len(pos), 2) if pos else None})
     if it["pos"] is None:
@@ -642,6 +758,86 @@ def _rate_support(it, snaps, team, team_of, window, radius=2500):
 
 
 # ============================================================================ 3. Zusammenfassung
+# Kurzer Rat passend zum Agenten, wird an den Hinweis der Kategorie angehängt
+AGENT_TIPS = {
+    ("Breach", "flash"): "Zähl die Zündung herunter: Seine Blitze treffen auch Mitspieler, und jemand anderes muss direkt nachgehen.",
+    ("Phoenix", "flash"): "Sein Blitz blendet nur 1,5 Sekunden: sofort selbst peeken.",
+    ("Guide", "flash"): "Lös den Blitz erst aus, wenn ein Mitspieler zum Peek bereit steht.",
+    ("Grenadier", "flash"): "Für den eigenen Peek kurz werfen, das zündet schneller und ist schwerer wegzudrehen.",
+    ("Wraith", "flash"): "Schick Paranoia durch die Wand, direkt bevor ein Mitspieler hineingeht.",
+    ("Vampire", "flash"): "Setz Leer für den ersten Kampf ein, ohne Kill bringen deine anderen Fähigkeiten nichts.",
+    ("Stealth", "flash"): "Sein Blitz blendet nur 1,5 Sekunden: über die Wand spielen und sofort nachsetzen.",
+    ("Sprinter", "flash"): "Betäubung und Einstieg müssen in dieselben 2,5 Sekunden fallen.",
+    ("AggroBot", "flash"): "Sammle die Kugeln wieder ein, dann hast du die Fähigkeiten ein zweites Mal.",
+    ("Iris", "flash"): "Betäube die Engstelle, während dein Team hineingeht, und heb einen M-Puls zum Heilen auf.",
+    ("Hunter", "recon"): "Lass den Pfeil 2 bis 3 Sekunden vor dem Vorstoß landen und wechsle die Stellen.",
+    ("BountyHunter", "recon"): "Schick Prowler direkt auf die Spuren, die Haunt hinterlässt.",
+    ("Cashew", "recon"): "Flieg die Drohne direkt vor dem Vorstoß, dann sind Fallen und Fähigkeiten unterdrückt.",
+    ("Gumshoe", "trap"): "Ein Draht gehört auf den Weg, den du nicht selbst siehst.",
+    ("Killjoy", "trap"): "Versteck Turm und Alarmbot so, dass Gegner sie nicht schon beim Reinkommen zerstören.",
+    ("Deadeye", "trap"): "Du hast nur eine Falle: Sie sichert die Flanke, den Eingang hältst du selbst.",
+    ("Nox", "trap"): "Leg die Dornen hinter die Wandfalle, dann steckt der abgetrennte Gegner fest.",
+}
+
+
+def _repeat_spot(evals) -> dict | None:
+    """Falle oder Aufklärung, die auf derselben Map und Seite fast immer an derselben Stelle landet."""
+    groups = defaultdict(list)
+    for i, ev in enumerate(evals):
+        for it in ev["items"]:
+            if it["mine"] and it["cat"] in ("trap", "recon") and not it.get("cast"):
+                groups[(ev["map"], it["side"], it["code"], it.get("slot") or it["name"])].append((i, it))
+    best = None
+    for key, its in groups.items():
+        rounds = {(i, it["round"]) for i, it in its}
+        if len(rounds) < 6:
+            continue
+        for _, a in its:
+            same = {(i, it["round"]) for i, it in its if math.hypot(it["x"] - a["x"], it["y"] - a["y"]) <= SPOT_RADIUS}
+            share = len(same) / len(rounds)
+            if best is None or share > best["share"]:
+                best = {"share": share, "n": len(same), "rounds": len(rounds), "map": key[0], "side": key[1],
+                        "code": a["code"], "slot": a.get("slot"), "name": a["name"], "x": a["x"], "y": a["y"]}
+    return best if best and best["share"] >= 0.7 else None
+
+
+def _recharge(evals) -> dict | None:
+    """Runden, in denen eine Fähigkeit wieder bereit war: wurde sie noch einmal genutzt?"""
+    chance = used = 0
+    pick = None
+    for ev in evals:
+        ctx = {c["round"]: c for c in ev.get("ctx") or []}
+        by = defaultdict(list)
+        for it in ev["items"]:
+            cd = RECHARGE.get((it["code"], it.get("slot")))
+            if it["mine"] and cd:
+                by[(it["round"], it["code"], it.get("slot"))].append(it["t"])
+        for (r, code, slot), ts in by.items():
+            cd, first = RECHARGE[(code, slot)], min(ts)
+            if r in ctx and ctx[r]["alive_to"] - first >= cd + 15:
+                chance += 1
+                used += any(t - first >= cd for t in ts)
+                pick = (code, slot, cd)
+    return {"chance": chance, "used": used, "code": pick[0], "slot": pick[1], "cd": pick[2]} if chance else None
+
+
+def _sentinel(evals) -> dict | None:
+    """Wächter mit Fallen: gestorben, bevor die Utility etwas bewirkt hat? Im Angriff die Flanke gesichert?"""
+    ctx = [c for ev in evals for c in ev.get("ctx") or [] if "traps" in c]
+    if not ctx:
+        return None
+    d = [c for c in ctx if not c["attack"] and c["traps"]]
+    dead = [c for c in d if c["died"] is not None]
+    early = [c for c in dead if not c["effect"] and c["order"] <= 2]     # später sterben ist kein Utility-Fehler
+    att = [c for c in ctx if "flank" in c]
+    far = [c["far"] for c in early if c.get("far") is not None]
+    return {"def_rounds": len(d), "deaths": len(dead), "early": len(early), "effect": sum(1 for c in d if c["effect"]),
+            "no_trap": sum(1 for c in ctx if not c["attack"] and not c["traps"]),
+            "early_rt": round(median(c["died"] for c in early)) if early else None,
+            "far": round(median(far)) if far else None,
+            "attack": len(att), "flank": sum(1 for c in att if c["flank"])}
+
+
 def summarize(evals: list[dict], lang: str = "de") -> dict:
     """Fasst mehrere bewertete Matches zur eigenen Utility zusammen (+ Hinweise)."""
     def T(key, **kw):
@@ -690,6 +886,7 @@ def summarize(evals: list[dict], lang: str = "de") -> dict:
                  "post_plant": sum(1 for s in smokes if s["post_plant"]),
                  "flush": sum(1 for s in smokes if s.get("edge") == "flush"),
                  "bulge": sum(1 for s in smokes if s.get("edge") == "bulge"),
+                 "gone": sum(1 for s in smokes if s.get("gone") is not None),
                  "median_dur": round(median(s["dur"] for s in smokes), 1)}
 
     # Wirkung je Kategorie (Kill deines Teams kurz danach in der Nähe)
@@ -704,6 +901,31 @@ def summarize(evals: list[dict], lang: str = "de") -> dict:
 
     # ---------------------------------------------------------------- Hinweise
     tips = []
+    my_code = next((ev["my_code"] for ev in evals if ev.get("my_code")), "")
+    sentinel, repeat, recharge = _sentinel(evals), _repeat_spot(evals), _recharge(evals)
+
+    def advice(cat):
+        a = AGENT_TIPS.get((my_code, cat))
+        return " " + T(a) if a else ""
+
+    if sentinel and sentinel["def_rounds"] >= 6:
+        p = round(100 * sentinel["early"] / sentinel["def_rounds"])
+        if p >= 25 and sentinel["early"] >= 2:
+            text = T("In {n} von {d} Verteidigungsrunden mit Fallen bist du als Erster oder Zweiter deines Teams gestorben, bevor eine "
+                     "davon ausgelöst hat ({p} %, im Mittel nach {s} s). Mit deinem Tod schalten sich deine Geräte ab. Lass sie "
+                     "zuerst arbeiten: bleib in Deckung und peek erst, wenn etwas auslöst.",
+                     n=sentinel["early"], d=sentinel["def_rounds"], p=p, s=sentinel["early_rt"])
+            if sentinel["far"] is not None and sentinel["far"] >= 20:
+                text += " " + T("Dabei warst du meist weit weg von deinen Fallen (rund {m} m).", m=sentinel["far"])
+            tips.append({"tone": "bad", "title": T("Gestorben, bevor deine Utility wirkt"), "text": text})
+        elif sentinel["effect"] / sentinel["def_rounds"] >= 0.5:
+            tips.append({"tone": "good", "title": T("Deine Fallen arbeiten für dich"),
+                         "text": T("In {n} von {d} Verteidigungsrunden hat mindestens eine deiner Fallen ausgelöst, während "
+                                   "du noch gelebt hast.", n=sentinel["effect"], d=sentinel["def_rounds"])})
+    if sentinel and sentinel["attack"] >= 5 and sentinel["flank"] / sentinel["attack"] < 0.4:
+        tips.append({"tone": "bad", "title": T("Flanke im Angriff offen"),
+                     "text": T("Nur in {n} von {d} Angriffsrunden stand eine deiner Fallen hinter dem Team. Setz früh eine auf "
+                               "den Weg, über den Gegner in euren Rücken kommen.", n=sentinel["flank"], d=sentinel["attack"])})
     if smoke:
         if with_contact and smoke["own"] >= 30:
             tips.append({"tone": "bad", "title": T("Smokes zu nah am eigenen Team"),
@@ -741,7 +963,12 @@ def summarize(evals: list[dict], lang: str = "de") -> dict:
                          "text": T("In {a} von {b} Runden lag dein erster Smoke erst nach dem ersten Kill der Runde. "
                                    "Smokes wirken am stärksten, bevor das erste Duell fällt.",
                                    a=smoke["late_rounds"], b=smoke["smoke_rounds"])})
-        if smoke["nocontact"] >= 50 and smoke["n"] >= 6:
+        if smoke["gone"] >= 3 and smoke["gone"] / smoke["n"] >= 0.2:
+            tips.append({"tone": "bad", "title": T("Smokes zu früh weg"),
+                         "text": T("{n} von {d} Smokes waren schon verschwunden, als kurz danach an derselben Stelle gekämpft "
+                                   "wurde. Setz sie erst, wenn dein Team losgeht oder der Gegner anrückt.",
+                                   n=smoke["gone"], d=smoke["n"])})
+        elif smoke["nocontact"] >= 50 and smoke["n"] >= 6:
             tips.append({"tone": "neutral", "title": T("Viele Smokes ohne Gefecht"),
                          "text": T("Bei {p} % deiner Smokes gab es in ihrer Standzeit keinen Kill in der Runde. "
                                    "Das kann gewollt sein (Default, Zeit ziehen), oft sind sie aber zu früh weg.",
@@ -754,22 +981,23 @@ def summarize(evals: list[dict], lang: str = "de") -> dict:
     if im and im["n"] >= 5:
         tone = "good" if im["rate"] >= 35 else ("bad" if im["rate"] < 20 else "neutral")
         tips.append({"tone": tone, "title": T("Flashes und Concussions"),
-                     "text": T("Nach {p} % deiner Flashes und Concussions hat dein Team innerhalb von 4 Sekunden in der "
-                               "Nähe einen Kill gemacht ({u} von {n}). Wirf sie, wenn ein Mitspieler direkt nachrücken "
-                               "kann – oder peek selbst hinterher.", p=im["rate"], u=im["used"], n=im["n"])})
+                     "text": T("Bei {p} % deiner Flashes und Concussions hat dein Team in der Nähe einen Kill gemacht, "
+                               "solange sie wirkten ({u} von {n}).", p=im["rate"], u=im["used"], n=im["n"])
+                     + (advice("flash") or " " + T("Wirf sie, wenn ein Mitspieler direkt nachrücken kann."))})
     im = impact.get("recon")
     if im and im["n"] >= 5:
         tone = "good" if im["rate"] >= 30 else ("bad" if im["rate"] < 15 else "neutral")
         tips.append({"tone": tone, "title": T("Aufklärung"),
                      "text": T("Nach {p} % deiner Aufklärung hat dein Team kurz danach in der Nähe einen Kill gemacht "
                                "({u} von {n}). Info wirkt am meisten, wenn dein Team sie sofort ausspielt.",
-                               p=im["rate"], u=im["used"], n=im["n"])})
+                               p=im["rate"], u=im["used"], n=im["n"]) + advice("recon")})
     im = impact.get("trap")
     if im and im["n"] >= 6:
         if im["rate"] < 15:
             tips.append({"tone": "bad", "title": T("Fallen bringen wenig"),
                          "text": T("Nur bei {p} % deiner Fallen und Kameras fiel während ihrer Standzeit in der Nähe ein "
-                                   "Gegner. Wechsle die Positionen – Gegner kennen Standard-Spots schnell.", p=im["rate"])})
+                                   "Gegner. Wechsle die Positionen – Gegner kennen Standard-Spots schnell.", p=im["rate"])
+                         + advice("trap")})
         elif im["rate"] >= 35:
             tips.append({"tone": "good", "title": T("Fallen an guten Stellen"),
                          "text": T("Bei {p} % deiner Fallen und Kameras fiel in ihrer Nähe ein Gegner – die Positionen "
@@ -779,12 +1007,24 @@ def summarize(evals: list[dict], lang: str = "de") -> dict:
         tips.append({"tone": "good", "title": T("Schadens-Utility sitzt"),
                      "text": T("Nach {p} % deiner Mollys, Granaten und Pfeile fiel kurz danach in der Nähe ein Gegner.",
                                p=im["rate"])})
+    if repeat:
+        tips.append({"tone": "neutral", "title": T("Immer dieselbe Stelle"), "spot": repeat,
+                     "text": T("{a} lag in {n} von {r} Runden an derselben Stelle ({m}, {side}). Gegner rechnen damit: "
+                               "wechsle ab und zu.", n=repeat["n"], r=repeat["rounds"], a="{a}", m="{m}",
+                               side=T("Angriff") if repeat["side"] == "attack" else T("Verteidigung"))})
+    if recharge and recharge["chance"] >= 4:
+        share = recharge["used"] / recharge["chance"]
+        if share < 0.4:
+            tips.append({"tone": "bad", "title": T("Wiederaufladung ungenutzt"), "spot": recharge,
+                         "text": T("{a} lädt nach {c} s nach. In {n} von {d} langen Runden hast du sie kein zweites Mal "
+                                   "eingesetzt. Nutz sie früh, dann hast du sie später noch einmal.", a="{a}",
+                                   c=recharge["cd"], n=recharge["chance"] - recharge["used"], d=recharge["chance"])})
     if rounds and no_util_rounds / rounds >= 0.25:
         tips.append({"tone": "bad", "title": T("Runden ohne Utility"),
                      "text": T("In {n} von {r} Runden ({p} %) hast du keine Fähigkeit eingesetzt.",
                                n=no_util_rounds, r=rounds, p=round(100 * no_util_rounds / rounds))})
     return {"matches": len(evals), "rounds": rounds, "per_round": per_round, "by_cat": dict(by_cat),
-            "no_util_rounds": no_util_rounds, "smoke": smoke, "impact": impact, "tips": tips,
+            "no_util_rounds": no_util_rounds, "smoke": smoke, "impact": impact, "tips": tips, "sentinel": sentinel,
             "median_text": T("Median {s} s nach Rundenbeginn", s=N(smoke["median_rt"], 1)) if smoke else ""}
 
 

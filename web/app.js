@@ -1270,6 +1270,8 @@ function utilTip(it, d) {
   } else if (it.conv !== undefined) {
     lines.push(it.conv ? t("Danach {n} Kill(s) deines Teams in der Nähe", { n: it.conv }) : t("Kein Kill deines Teams danach"));
   }
+  if (it.gone) lines.push(`<span class='res-l'>${t("{s} s nach dem Verschwinden wurde hier gekämpft", { s: fmt(it.gone, 0) })}</span>`);
+  if (it.hit) lines.push(`<span class='res-w'>${t("hat ausgelöst oder wurde zerstört")}</span>`);
   if (it.post_plant) lines.push(t("nach dem Plant"));
   if (it.buy) lines.push(t("in der Kaufphase gesetzt"));
   if (it.cast) lines.push(`<span class='tip-hint'>${t("Position = Ort des Einsatzes, nicht wo die Fähigkeit wirkt")}</span>`);
@@ -1398,10 +1400,12 @@ async function renderUtility() {
   ] : [];
   const impK = impCats.map((c) => kpi(t("{c}: Wirkung", { c: esc(d.cat_names[c] || c) }), num(imp[c].rate, 0, "%"),
     t("{u} von {n} mit Kill deines Teams kurz danach, {p} pro Runde", { u: imp[c].used, n: imp[c].n, p: fmt(imp[c].per_round, 2) })));
+  const sn = s.sentinel;
+  if (sn && sn.def_rounds) impK.unshift(kpi(t("Fallen haben gewirkt"), num((100 * sn.effect) / sn.def_rounds, 0, "%"), t("{n} von {d} Verteidigungsrunden, solange du gelebt hast", { n: sn.effect, d: sn.def_rounds })));
   const roundsK = kpi(t("Runden ohne Utility"), num(s.rounds ? (100 * s.no_util_rounds) / s.rounds : 0, 0, "%"), t("{n} von {r} Runden", { n: s.no_util_rounds, r: s.rounds }));
   const impactCard = impCats.length ? `<div class="card${sm ? " mt" : ""}" data-a>${cardHead(t("Wirkung deiner Utility"), t("Anteil mit Kill deines Teams kurz danach in der Nähe"))}
     <div class="hbars">${impCats.map((c) => `<div class="hbar"><span class="hb-name">${esc(d.cat_names[c] || c)}</span><div class="hb-track"><div class="grow" style="width:${imp[c].rate}%;background:${ucolor(c)}"></div></div><span class="hb-val num">${imp[c].rate}%</span><span class="hb-hs num">${t("{u} von {n}", { u: imp[c].used, n: imp[c].n })}</span></div>`).join("")}</div>
-    <div class="faint" style="font-size:13px;margin-top:10px">${t("Flash und Concuss: 4 s danach, Aufklärung: 7 s, Schaden und Verlangsamung: 6 s, Fallen: solange sie stehen.")}</div></div>` : "";
+    <div class="faint" style="font-size:13px;margin-top:10px">${t("Gezählt wird, solange die jeweilige Fähigkeit wirkt. Fallen zählen, solange sie stehen, höchstens 60 s.")}</div></div>` : "";
   const smokeCard = sm ? `<div class="card" data-a>${cardHead(t("Wo deine Smokes liegen"))}${verdictBar}
           <div class="stat-line tight"><span>${t("Sichtlinien blockiert")} <b>${sm.blocked}</b></span><span>${t("Kills durch Smoke")} <b class="res-w">${sm.thru_kill}</b> : <b class="res-l">${sm.thru_death}</b></span><span>${t("zu spät gesetzt")} <b>${sm.late_rounds}/${sm.smoke_rounds}</b></span><span>${t("Post-Plant")} <b>${sm.post_plant}</b></span>${sm.flush + sm.bulge ? `<span data-tip="${t("Smokes in Durchgängen, deren Rand auf deiner Seite mit den Kanten abschließt. Bei den anderen zeigt die Karte gestrichelt die bessere Lage.")}">${t("bündig im Durchgang")} <b>${sm.flush}/${sm.flush + sm.bulge}</b></span>` : ""}</div></div>` : "";
   const scopeNote = d.scope === "match" ? `<div class="scope-note" data-a>${t("Kennzahlen und Hinweise gelten nur für dieses Match.")}</div>` : "";

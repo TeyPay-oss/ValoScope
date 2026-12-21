@@ -29,7 +29,7 @@ def _slim(it: dict) -> dict:
     """Nur die Felder, die das Frontend für Karte und Liste braucht."""
     keep = ("round", "rt", "dur", "code", "cat", "name", "x", "y", "x1", "y1", "x2", "y2", "owner", "mine", "ally", "side", "post_plant",
             "radius", "verdict", "won", "lost", "thru_death", "thru_kill", "blocked", "pos", "conv", "cast", "buy", "slot",
-            "edge", "fix", "shift")
+            "edge", "fix", "shift", "gone", "hit")
     return {k: it[k] for k in keep if k in it and it[k] is not None}
 
 
@@ -750,7 +750,7 @@ class Service:
         self._util_progress = {"total": len(todo), "done": 0, "current": ""}
 
         def work():
-            from .utility import VERSION, extract
+            from .utility import TRAPPERS, VERSION, extract
             for r in sorted(todo, key=lambda x: x.get("recorded_at", ""), reverse=True):
                 self._util_progress["current"] = r["match_id"]
                 try:
@@ -759,9 +759,10 @@ class Service:
                         md = self._get_match(r["match_id"])
                         data = demo_replay(md, self.client.puuid, self._agent_codes()) if md else None
                     else:
-                        # Version 10 ergänzt nur die Smoke-Kanten: vorhandene Auswertung weiterverwenden
+                        # Version 11 liest nur die Fallen der Wächter neu; ohne sie reicht die vorhandene Auswertung
                         old = self.db.replay_util(r["match_id"])
-                        same = old and old["version"] == 9 and old["data"] and abs((old["mtime"] or 0) - r["mtime"]) <= 1
+                        same = old and old["version"] in (9, 10) and old["data"] and abs((old["mtime"] or 0) - r["mtime"]) <= 1 \
+                            and not any(u["code"] in TRAPPERS for u in old["data"]["util"])
                         data = old["data"] if same else extract(r["path"])
                     self._smoke_edges(data)
                     self.db.save_replay_util(r["match_id"], VERSION, r.get("path", ""), r.get("mtime", 0), data)
@@ -853,6 +854,11 @@ class Service:
         # Ist ein Match gewählt, gelten Kennzahlen und Hinweise nur für dieses Match
         scope = [detail_ev] if detail_ev else evals
         out["summary"] = summarize(scope, self.lang)
+        for tip in out["summary"]["tips"]:      # Fähigkeits- und Map-Namen stehen erst hier fest
+            sp = tip.pop("spot", None)
+            if sp:
+                name = self._name_items([{"code": sp["code"], "slot": sp["slot"], "name": sp.get("name") or ""}])[0]["name"]
+                tip["text"] = tip["text"].replace("{a}", name).replace("{m}", self.content.map(sp.get("map"))["name"])
         out["scope"] = "match" if detail_ev else "all"
         out["mirror_skipped"] = sum(e.get("mirror_skipped", 0) for e in scope)
         out["role"] = self.content.agent(agent_id).get("role", "")
