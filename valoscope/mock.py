@@ -174,7 +174,15 @@ class MockClient:
         return self.matches.get(match_id)
 
     def pregame_match(self):
-        return None
+        if os.environ.get("VALOSCOPE_DEMO_STATE") != "PREGAME":
+            return None
+        team = []
+        for i, p in enumerate(self.live_match["Players"][:5]):
+            locked = p["Subject"] != ME and i % 2 == 0
+            team.append(dict(p, CharacterID=self.agent_ids[6] if i == 0 and p["Subject"] != ME else p["CharacterID"],
+                             CharacterSelectionState="locked" if locked else ""))
+        return {"ID": "pre00000-0000-0000-0000-000000000000", "MapID": self.live_match["MapID"], "QueueID": "competitive",
+                "GamePodID": self.live_match["GamePodID"], "AllyTeam": {"TeamID": "Blue", "Players": team}}
 
     def coregame_match(self):
         return self.live_match
@@ -441,8 +449,12 @@ def demo_replay(md: dict, me: str, codes: dict) -> dict:
                     util.append({"t": round(t, 2), "end": round(t + dur * r.uniform(0.9, 1.05), 2), "code": code,
                                  "cat": cat, "name": name, "obj": name, "x": round(x, 1), "y": round(y, 1), "z": 0,
                                  "ab": ab_of[sub]})
+                    if cat == "smoke" and r.random() < 0.6:     # Demo: erfundene Bewertung der Kanten
+                        d = (1 if team == "Red" else -1) * r.uniform(110, 260)
+                        e = {"edge": "bulge", "fix": [x + d, y], "shift": round(abs(d))} if r.random() < 0.45 else {"edge": "flush"}
+                        util[-1]["edge"] = [e, e]
         t0 += 30 + last + r.uniform(6, 12)
     util.sort(key=lambda u: u["t"])
     return {"v": 3, "match_id": md["matchInfo"]["matchId"], "recorded_at": "", "map": md["matchInfo"]["mapId"],
             "length": round(t0, 1), "round_starts": starts, "deaths": deaths, "plants": [], "players": {},
-            "abilities": abilities, "util": util}
+            "abilities": abilities, "util": util, "spawns": [(-5000, 0), (5000, 0)]}

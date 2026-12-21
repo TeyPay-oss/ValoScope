@@ -28,7 +28,8 @@ def attacking_team_safe(n: int) -> str:
 def _slim(it: dict) -> dict:
     """Nur die Felder, die das Frontend für Karte und Liste braucht."""
     keep = ("round", "rt", "dur", "code", "cat", "name", "x", "y", "x1", "y1", "x2", "y2", "owner", "mine", "ally", "side", "post_plant",
-            "radius", "verdict", "won", "lost", "thru_death", "thru_kill", "blocked", "pos", "conv", "cast", "buy", "slot")
+            "radius", "verdict", "won", "lost", "thru_death", "thru_kill", "blocked", "pos", "conv", "cast", "buy", "slot",
+            "edge", "fix", "shift")
     return {k: it[k] for k in keep if k in it and it[k] is not None}
 
 
@@ -713,6 +714,33 @@ class Service:
                 out.append(r)
         return out
 
+    def _map_grid(self, map_id: str):
+        """Begehbare Fläche einer Map aus der Minimap (einmal pro Programmstart je Map)."""
+        cache = self.__dict__.setdefault("_grids", {})
+        key = (map_id or "").lower()
+        if key not in cache:
+            cache[key] = None
+            m = self.content.maps.get(key) or {}
+            if m.get("minimap_url") and m.get("xm"):
+                from .passages import Grid
+                try:
+                    cache[key] = Grid(self.content.image(m["minimap_url"]), m["xm"], m["ym"], m["xa"], m["ya"])
+                except Exception as e:
+                    self.log(f"Minimap für die Smoke-Kanten nicht nutzbar ({m.get('name')}): {e}")
+        return cache[key]
+
+    def _smoke_edges(self, data: dict | None, map_id: str = "") -> None:
+        from .passages import annotate
+        from .utility import DEFAULT_RADIUS, SMOKE_RADIUS
+        if not data:
+            return
+        try:
+            grid = self._map_grid(data.get("map") or map_id)
+            if grid:
+                annotate(data, grid, lambda code: SMOKE_RADIUS.get(code, DEFAULT_RADIUS))
+        except Exception:
+            self.log("Smoke-Kanten fehlgeschlagen:\n" + traceback.format_exc())
+
     def _start_util_worker(self) -> None:
         if getattr(self, "_util_thread", None) and self._util_thread.is_alive():
             return
@@ -731,7 +759,11 @@ class Service:
                         md = self._get_match(r["match_id"])
                         data = demo_replay(md, self.client.puuid, self._agent_codes()) if md else None
                     else:
-                        data = extract(r["path"])
+                        # Version 10 ergänzt nur die Smoke-Kanten: vorhandene Auswertung weiterverwenden
+                        old = self.db.replay_util(r["match_id"])
+                        same = old and old["version"] == 9 and old["data"] and abs((old["mtime"] or 0) - r["mtime"]) <= 1
+                        data = old["data"] if same else extract(r["path"])
+                    self._smoke_edges(data)
                     self.db.save_replay_util(r["match_id"], VERSION, r.get("path", ""), r.get("mtime", 0), data)
                 except Exception:
                     self.log("Replay-Analyse fehlgeschlagen: " + r.get("path", r["match_id"]) + "\n" + traceback.format_exc())
@@ -1382,6 +1414,33 @@ class Service:
                             entry.update(need_state=req["state"], need_text=requirement_text(self.lang, t["metric"], req))
                     out.append(entry)
         return out
+
+    # ================================================================ Agentenauswahl & Tagesbilanz
+    def agent_help(self) -> dict:
+        """Eigene Werte je Agent auf der Map des aktuellen Matches (volle Matches, alle Modi)."""
+        from .insights import agent_help
+        with self._lock:
+            map_id = (self.live or {}).get("map_id") or ""
+        if not map_id or not self.client.puuid:
+            return {"agents": []}
+        out = agent_help(self._dev_rows(), map_id)
+        for a in out["agents"]:
+            a["agent"] = self.content.agent(a.pop("id"))
+        return dict(out, map=self.content.map(map_id)["name"])
+
+    def today(self) -> dict:
+        """Bilanz seit 5 Uhr morgens, damit ein Abend über Mitternacht zusammenbleibt."""
+        from .insights import day_report
+        me = self.client.puuid
+        if not me:
+            return {"empty": True}
+        rows = self._dev_rows()
+        rr = {r["match_id"]: r["rr_earned"] for r in self.db.q("SELECT match_id, rr_earned FROM rr_updates WHERE puuid = ?", (me,))}
+        now = time.localtime(time.time() - 5 * 3600)
+        start = time.mktime((now.tm_year, now.tm_mon, now.tm_mday, 5, 0, 0, 0, 0, -1)) * 1000
+        if self.demo and rows:      # Demo: die letzten Matches als "heute" zeigen
+            start = rows[-min(5, len(rows))]["start_ms"]
+        return day_report(rows, rr, start, self.lang)
 
     def recap(self, match_id: str = "") -> dict:
         from .insights import recap

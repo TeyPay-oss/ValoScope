@@ -43,7 +43,7 @@ const EMPTY_ICON = `<svg width="56" height="56" viewBox="0 0 24 24" fill="none" 
 const SECTIONS = {
   live: {},
   profile: { subs: [["overview", "Übersicht"], ["matches", "Matches"], ["mates", "Mitspieler"], ["fame", "Ruhmeshalle"]] },
-  analysis: { subs: [["coach", "Coach"], ["progress", "Entwicklung"], ["deaths", "Tode"], ["utility", "Utility"], ["predictions", "Siegchance"]] },
+  analysis: { subs: [["coach", "Coach"], ["deaths", "Tode"], ["utility", "Utility"], ["predictions", "Siegchance"]] },
   settings: {},
 };
 const S = {
@@ -320,7 +320,7 @@ async function go(section, sub) {
 }
 async function render() {
   if (!S.animate) view().classList.remove("anim");
-  const fn = { live: renderLive, overview: renderOverview, matches: renderMatches, mates: renderMates, fame: renderFame, coach: renderCoach, progress: renderProgress, deaths: renderDeaths, utility: renderUtility, predictions: renderPredictions, settings: renderSettings }[pageKey()];
+  const fn = { live: renderLive, overview: renderOverview, matches: renderMatches, mates: renderMates, fame: renderFame, coach: renderCoach, deaths: renderDeaths, utility: renderUtility, predictions: renderPredictions, settings: renderSettings }[pageKey()];
   await fn();
 }
 
@@ -438,29 +438,55 @@ function taskPips(tk) {
 }
 function liveTaskStrip(list) {
   if (!list.length) return "";
-  return `<div class="live-tasks" data-a><div class="lt-head">${t("Deine Aufgaben fürs Match")}</div>
-    ${list.map((tk) => `<div class="lt-item" data-tip="${esc(tk.tip)}"><div class="lt-title">${esc(tk.title)}</div>
-      <div class="lt-goal">${t("Ziel {z}", { z: `${esc(tk.metric_name)} ${esc(tk.target_fmt)}` })}</div>
-      <div class="lt-prog">${taskPips(tk)}<span class="faint">${tk.games.length ? t("bisher {v}", { v: esc(tk.current_fmt) }) : t("startet jetzt")}</span></div></div>`).join("")}</div>`;
+  return `<div class="live-tasks" data-a><span class="lt-head">${t("Aufgaben")}</span>
+    ${list.map((tk) => `<span class="lt-item" data-tip="${esc(tk.tip)}"><b>${esc(tk.title)}</b><span class="num">${esc(tk.metric_name)} ${esc(tk.target_fmt)}</span>${taskPips(tk)}<span class="faint num">${tk.games.length ? t("Ø {v}", { v: esc(tk.current_fmt) }) : t("startet jetzt")}</span></span>`).join("")}</div>`;
+}
+// Agentenauswahl: eigene Werte je Agent auf dieser Map, einmal pro Match geladen
+async function agentHelp(d) {
+  if (d.state !== "PREGAME") return "";
+  if (!S.agentHelp || S.agentHelp.key !== d.match_id) S.agentHelp = { key: d.match_id, data: await api("agent_help").catch(() => ({ agents: [] })) };
+  const h = S.agentHelp.data;
+  if (!h.agents.length) return "";
+  const taken = new Set(d.players.filter((p) => p.side === "ally" && !p.me && p.locked).map((p) => p.agent?.name));
+  const cell = (a) => {
+    const b = a.here || a.all, gone = taken.has(a.agent.name);
+    return `<div class="ah ${gone ? "gone" : ""}" ${gone ? `data-tip="${t("Schon von einem Mitspieler gewählt")}"` : ""}>${agentIcon(a.agent, "sm")}<div><div><b>${esc(a.agent.name)}</b> <span class="num ${a.here && a.here.n >= 3 ? (b.wr >= 55 ? "res-w" : b.wr < 45 ? "res-l" : "") : ""}">${b.wr}%</span></div>
+      <div class="sub num">${a.here ? t("{n} Spiele", { n: b.n }) : t("nie hier, sonst {n}", { n: b.n })}, K/D ${fmt(b.kd, 2)}</div></div></div>`;
+  };
+  return `<div class="agent-help" data-a><div class="ah-head"><b>${t("Deine Agenten auf {map}", { map: esc(h.map) })}</b><span class="faint">${t("Siegquote und K/D aus vollen Matches")}</span></div><div class="ah-list">${h.agents.map(cell).join("")}</div></div>`;
+}
+// Bilanz des heutigen Tages, über dem Rückblick
+function todayStrip(d) {
+  if (!d || d.empty) return "";
+  const cmp = (v, avg, dec) => (avg === null ? "" : ` <span class="faint">Ø ${fmt(avg, dec)}</span>`);
+  return `<div class="today" data-a><div class="td-main"><b class="td-head">${t("Heute")}</b>
+      <span class="td-res">${d.results.map((r) => `<i class="${r.draw ? "d" : r.won ? "w" : "l"}" data-tip="${r.draw ? t("Unentschieden") : won(r.won)}${r.rr !== null && r.rr !== undefined ? `, ${r.rr > 0 ? "+" : ""}${r.rr} RR` : ""}"></i>`).join("")}</span>
+      <span><b class="num">${d.wins}</b> ${t("Siege")}, <b class="num">${d.losses}</b> ${t("Niederlagen")}</span>
+      ${d.rr !== null ? `<span class="num delta ${d.rr >= 0 ? "pos" : "neg"}">${d.rr > 0 ? "+" : ""}${d.rr} RR</span>` : ""}
+      <span class="num">K/D ${fmt(d.kd, 2)}${cmp(d.kd, d.kd_avg, 2)}</span><span class="num">${d.acs} ACS${cmp(d.acs, d.acs_avg, 0)}</span></div>
+    ${d.hint ? `<div class="td-hint">${esc(d.hint)}</div>` : ""}</div>`;
 }
 
 async function renderLive() {
   const d = await api("live");
   const v = view();
   if (d.state !== "PREGAME" && d.state !== "INGAME") {
-    const rc = await api("recap").catch(() => ({ empty: true }));
+    const [rc, day] = await Promise.all([api("recap").catch(() => ({ empty: true })), api("today").catch(() => null)]);
     if (S.section !== "live") return;
     const note = d.state === "OFFLINE"
       ? [t("Valorant läuft nicht"), t("Starte Valorant, ValoScope verbindet sich dann automatisch.")]
       : [t("Gerade kein Match"), t("Sobald du in die Agentenauswahl kommst, erscheinen hier alle Spieler.")];
     v.innerHTML = rc.empty ? empty(note[0], note[1])
-      : `<div class="idle-note" data-a><b>${note[0]}</b> ${note[1]}</div>${recapView(rc)}`;
+      : `<div class="idle-note" data-a><b>${note[0]}</b> ${note[1]}</div>${todayStrip(day)}${recapView(rc)}`;
+    bindTips(v);
     if (!rc.empty) bindRecap(v, rc);
     return finishRender();
   }
   if (S.liveKey !== d.match_id) { S.liveKey = d.match_id; S.liveSeen = new Set(); }
   const myTasks = await liveTasks(d.match_id);
+  const help = await agentHelp(d);
   if (S.section !== "live") return;
+  const pr = S.config?.show_prediction === false ? null : d.prediction;
   const tiers = {};
   d.players.forEach((p) => { if (p.rank) tiers[p.rank.tier] = p.rank; });
   const tierObj = (x) => tiers[Math.round(x)] || (d.tiers || {})[Math.round(x)] || { tier: Math.round(x), name: tierName(x), color: "#888" };
@@ -476,31 +502,31 @@ async function renderLive() {
     tug = `<div class="tug">
       <div class="sides">
         <div class="side ally">${rankIcon(tierObj(aT))}<div><div class="lbl">${t("Ø dein Team")}</div><div class="val" style="color:var(--ally)">${esc(tierName(aT))}</div></div></div>
+        <div class="verdict">${pr ? `<b>${t("Siegchance")}</b>${pr.confidence === "low" ? `<span>${t("unsicher, wenig Daten")}</span>` : ""}` : ""}<span>${verdict}</span></div>
         ${eT ? `<div class="side enemy">${rankIcon(tierObj(eT))}<div><div class="lbl">${t("Ø Gegner")}</div><div class="val" style="color:var(--enemy)">${esc(tierName(eT))}</div></div></div>` : ""}
       </div>
-      <div class="bar"><div class="a grow" style="width:${share}%"></div>${eT ? `<div class="e" style="flex:1"></div>` : ""}</div>
-      <div class="verdict">${verdict}</div></div>`;
+      ${pr ? predictionBar(pr) : `<div class="bar"><div class="a grow" style="width:${share}%"></div>${eT ? `<div class="e" style="flex:1"></div>` : ""}</div>`}</div>`;
   }
   const splash = d.map && d.map.splash ? `background-image:linear-gradient(100deg,rgba(24,32,51,.97) 35%,rgba(24,32,51,.6)),url('${esc(d.map.splash)}')` : "";
   v.innerHTML = `
-    <div class="match-head hero" style="${splash}" data-a>${RETICLE}
+    <div class="match-head hero slim" style="${splash}" data-a>${RETICLE}
       <div><div class="kicker">${d.state === "INGAME" ? `<span class="live-dot"></span>${t("Live-Match")}` : t("Agentenauswahl")}</div>
         <div class="map">${esc(d.map?.name || "")}</div>
         <div class="meta"><span>${t("Modus")} <b>${esc(d.queue)}</b></span>${d.server ? `<span>${t("Server")} <b>${esc(d.server)}</b></span>` : ""}${d.act ? `<span>${t("Act")} <b>${esc(d.act)}</b></span>` : ""}</div></div>
       ${tug}
     </div>
     ${liveTaskStrip(myTasks)}
-    ${S.config?.show_prediction === false ? "" : predictionCard(d.prediction)}
-    ${scoutCard(d, allies, "ally")}${teamTable(t("Dein Team"), allies, "ally", d.state, lobby)}
-    ${enemies.length ? scoutCard(d, enemies) + teamTable(t("Gegner"), enemies, "enemy", d.state, lobby) : ""}
+    ${help}
+    ${teamTable(t("Dein Team"), allies, "ally", d, lobby)}
+    ${enemies.length ? teamTable(t("Gegner"), enemies, "enemy", d, lobby) : ""}
     <div class="foot" data-a><span>${t("Klicke auf einen Spieler für Details. Spieler im Streamer-Modus bleiben anonym.")}</span>${legend(t("der Lobby-Schnitt"))}</div>`;
   $$("tr[data-puuid]", v).forEach((tr) => tr.addEventListener("click", () => showPlayer(tr.dataset.puuid, d)));
   bindTips(v);
   finishRender();
 }
 
-function teamTable(title, players, side, state, lobby) {
-  const aT = teamAvgTier(players);
+function teamTable(title, players, side, d, lobby) {
+  const aT = teamAvgTier(players), state = d.state, sc = scoutInfo(d, players, side);
   const rows = players.map((p) => {
     const last = p.form && p.form.matches && p.form.matches[0];
     const lastCell = last
@@ -512,7 +538,7 @@ function teamTable(title, players, side, state, lobby) {
     const afk = p.form && p.form.afk ? `<span class="chip warn" title="${t("AFK-Strafen in den letzten Matches")}">AFK ${p.form.afk}</span>` : "";
     const wr = p.act ? (p.act.wr !== null ? `${cv(p.act.wr, 50, p.act.wr + "%", { abs: true, scale: 12, label: t("Neutral"), baseText: "50%" })}<div class="sub">${t("{n} Spiele", { n: p.act.games })}</div>` : "–") : p.hidden ? "–" : `<span class="skel" style="width:30px"></span>`;
     return `<tr class="${p.me ? "me" : ""} ${p.hidden ? "" : "clickable"}" ${p.hidden ? "" : `data-puuid="${esc(p.puuid)}" tabindex="0"`} data-a>
-      <td><div class="agent">${agentIcon(p.agent, state === "PREGAME" && !p.locked ? "pending" : "")}<div style="min-width:0"><div class="${fresh(p.puuid, "n", p.name)}">${nameCell(p)}</div><div class="sub">${esc(p.agent.name)}${state === "PREGAME" ? (p.locked ? ", " + t("gelockt") : ", " + t("wählt noch")) : ""}</div>${scoutTags(p)}</div></div></td>
+      <td><div class="agent">${agentIcon(p.agent, state === "PREGAME" && !p.locked ? "pending" : "")}<div style="min-width:0"><div class="${fresh(p.puuid, "n", p.name)}">${nameCell(p)}</div><div class="sub who"><span>${esc(p.agent.name)}${state === "PREGAME" ? (p.locked ? ", " + t("gelockt") : ", " + t("wählt noch")) : ""}</span>${scoutTags(p)}</div></div></div></td>
       <td class="${fresh(p.puuid, "r", p.rank)}">${rankBadge(p.rank, rr)}</td>
       <td class="${fresh(p.puuid, "p", p.peak)}">${p.peak ? rankBadge(p.peak, `<div class="sub">${esc(p.peak.act || "")}</div>`) : p.hidden ? `<span class="faint">–</span>` : `<span class="skel"></span>`}</td>
       <td class="num">${wr}</td>
@@ -522,8 +548,8 @@ function teamTable(title, players, side, state, lobby) {
       <td class="${fresh(p.puuid, "s", p.skin)}">${p.skin ? `<div class="skin" title="${esc(p.skin.name)}">${p.skin.icon ? `<img src="${esc(p.skin.icon)}" alt="" onerror="this.remove()">` : ""}${esc(p.skin.name)}</div>` : `<span class="faint">–</span>`}</td>
       <td>${enc}</td></tr>`;
   }).join("");
-  return `<div class="team"><div class="team-title ${side}" data-a><span class="name">${title}</span><span class="avg">${aT ? t("Ø Rang {rank}", { rank: esc(tierName(aT)) }) : ""}</span></div>
-    <table class="players ${side}"><colgroup><col style="width:19%"><col style="width:11%"><col style="width:14%"><col style="width:6%"><col style="width:12%"><col style="width:17%"><col style="width:5%"><col style="width:10%"><col style="width:132px"></colgroup>
+  return `<div class="team"><div class="team-title ${side}" data-a><span class="name">${title}</span>${sc.head}<span class="avg">${aT ? t("Ø Rang {rank}", { rank: esc(tierName(aT)) }) : ""}</span></div>${sc.body}
+    <table class="players ${side}"><colgroup><col style="width:24%"><col style="width:11%"><col style="width:12%"><col style="width:6%"><col style="width:11%"><col style="width:16%"><col style="width:5%"><col style="width:9%"><col style="width:132px"></colgroup>
     <thead><tr><th>${t("Spieler")}</th><th>${t("Rang")}</th><th>${t("Peak")}</th><th>${t("Act-WR")}</th><th>${t("Form, letzte 10")}</th><th>${t("Letztes Match")}</th><th>${t("Level")}</th><th>${t("Skin")}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
@@ -551,33 +577,27 @@ function scoutTags(p) {
   if (!tips.length) return p.scout.n ? `<div class="scout-tags"><span class="stag none" data-tip="${esc(t("Keine deutlichen Auffälligkeiten in den letzten {n} Matches.", { n: p.scout.n }))}">${t("unauffällig")}</span></div>` : "";
   // Gegner: Schwäche grün (ausnutzen), Stärke rot (aufpassen). Eigenes Team: Stärke grün, Schwachstelle orange.
   const cls = (k) => p.side === "ally" ? ({ strong: "good", weak: "warn" }[k] || k) : k;
-  const shown = tips.slice(0, 3).map((x) => `<span class="stag ${cls(x.kind)}" data-tip="${esc(scoutTip(x))}">${esc(x.tag)}</span>`).join("");
-  const more = tips.length > 3 ? `<span class="stag more" data-tip="${esc(tips.slice(3).map(scoutTip).join("<br><br>"))}">+${tips.length - 3}</span>` : "";
+  const shown = tips.slice(0, 2).map((x) => `<span class="stag ${cls(x.kind)}" data-tip="${esc(scoutTip(x))}">${esc(x.tag)}</span>`).join("");
+  const more = tips.length > 2 ? `<span class="stag more" data-tip="${esc(tips.slice(2).map(scoutTip).join("<br><br>"))}">+${tips.length - 2}</span>` : "";
   return `<div class="scout-tags">${shown}${more}</div>`;
 }
-function scoutCard(d, team, side = "enemy") {
+// Scouting fürs ganze Team: steht nur da, wenn es etwas zu sagen gibt
+function scoutInfo(d, team, side) {
   const scouted = team.filter((p) => p.scout);
-  if (!scouted.length) return "";
+  if (!scouted.length) return { head: "", body: "" };
   const ally = side === "ally";
-  const loading = scouted.some((p) => p.scout.loading);
-  const n = Math.max(0, ...scouted.map((p) => p.scout.n || 0));
   const lines = ((ally ? d.scout_allies : d.scout_team) || []).map((l) => `<li>${esc(l)}</li>`).join("");
-  const hidden = team.filter((p) => p.hidden).length;
-  const body = loading
-    ? `<div class="muted">${ally ? t("Lade die letzten Matches deines Teams …") : t("Lade die letzten Matches der Gegner …")}</div>`
-    : lines ? `<ul class="scout-sum">${lines}</ul>` : `<div class="muted">${t("Keine teamweiten Auffälligkeiten. Details stehen an den einzelnen Spielern.")}</div>`;
-  const legend = ally
-    ? `<span class="legend"><span><i style="background:var(--better)"></i>${t("Stärke")}</span><span><i style="background:var(--worse)"></i>${t("Schwachstelle")}</span><span><i style="background:#8592b0"></i>${t("Spielweise")}</span></span>`
-    : `<span class="legend"><span><i style="background:var(--better)"></i>${t("Schwäche")}</span><span><i style="background:var(--enemy)"></i>${t("Stärke")}</span><span><i style="background:#8592b0"></i>${t("Spielweise")}</span></span>`;
-  return `<div class="card scout-card" data-a>${cardHead(ally ? t("Team-Scouting") : t("Gegner-Scouting"), n ? t("aus den letzten {n} Matches je Spieler", { n }) : "", legend)}
-    ${body}${hidden ? `<div class="faint" style="font-size:12px;margin-top:8px">${ally ? t("{n} Mitspieler im Streamer-Modus werden nicht analysiert.", { n: hidden }) : t("{n} Gegner im Streamer-Modus werden nicht analysiert.", { n: hidden })}</div>` : ""}</div>`;
+  const loading = scouted.some((p) => p.scout.loading);
+  const leg = (c, l) => `<span><i style="background:${c}"></i>${l}</span>`;
+  const head = loading ? `<span class="scout-load">${t("Scouting läuft …")}</span>`
+    : scouted.some((p) => p.scout.tags?.length || p.scout.tips?.length)
+      ? `<span class="legend">${ally ? leg("var(--better)", t("Stärke")) + leg("var(--worse)", t("Schwachstelle")) : leg("var(--better)", t("Schwäche")) + leg("var(--enemy)", t("Stärke"))}${leg("#8592b0", t("Spielweise"))}</span>` : "";
+  return { head, body: !loading && lines ? `<ul class="scout-sum compact" data-a>${lines}</ul>` : "" };
 }
-function predictionCard(pr) {
-  if (!pr) return "";
-  // Nur der Balken; die Aufschlüsselung steht beim Drüberfahren mit der Maus
+// Siegchance steht im Kopf des Live-Matches; die Aufschlüsselung beim Drüberfahren mit der Maus
+function predictionBar(pr) {
   const tip = pr.factors.map((f) => `${esc(f.label)}: <b>${f.pp > 0 ? "+" : ""}${fmt(f.pp, 1)} %</b>`).join("<br>");
-  return `<div class="card pred-card compact" data-a>${cardHead(t("Siegchance"), pr.confidence === "low" ? t("unsichere Schätzung, wenig Daten") : "")}
-    <div class="pred-bar" data-tip="${esc(tip)}"><div class="a" style="width:${pr.ally}%"><b class="num">${pr.ally}%</b> ${t("Dein Team")}</div><div class="e" style="width:${pr.enemy}%">${t("Gegner")} <b class="num">${pr.enemy}%</b></div></div></div>`;
+  return `<div class="pred-bar" data-tip="${esc(tip)}"><div class="a" style="width:${pr.ally}%"><b class="num">${pr.ally}%</b></div><div class="e" style="width:${pr.enemy}%"><b class="num">${pr.enemy}%</b></div></div>`;
 }
 function scoutMap(m, evs) {
   if (!m || m.xm === undefined || m.xm === null || !evs.length) return "";
@@ -661,7 +681,8 @@ function recapView(rc) {
       <div class="rc-bars"><div class="rc-bar me ${same ? "" : better ? "up" : "down"}" style="width:${(100 * c.value) / maxv}%"></div><div class="rc-avg" style="left:${(100 * c.avg) / maxv}%" title="${t("dein Schnitt")}"></div></div>
       <span class="num val">${fmtv(c.value)}</span><span class="num faint avg">${t("Ø {v}", { v: fmtv(c.avg) })}</span></div>`;
   }).join("");
-  const hl = rc.highlights.length ? `<ul class="rc-hl">${rc.highlights.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>` : `<div class="muted">${t("Keine besonderen Highlights in diesem Match.")}</div>`;
+  const hl = rc.highlights.length ? `<ul class="rc-hl">${rc.highlights.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>` : "";
+  const tasks = recapTasks(rc.tasks);
   return `<div class="recap" id="recap">
     <div class="match-head hero recap-head" style="${splash}" data-a>${RETICLE}
       <div><div class="kicker">${t("Rückblick")}, ${esc(timeAgo(m.start_ms))}</div>
@@ -670,20 +691,20 @@ function recapView(rc) {
           <span><b class="num">${m.kills}/${m.deaths}/${m.assists}</b></span>${rc.place ? `<span>${t("Platz {p} von {n} nach ACS", { p: rc.place, n: rc.lobby_size })}</span>` : ""}${pred}</div></div>
       ${rank}
     </div>
-    <div class="grid g2 recap-grid">
+    <div class="grid ${tasks ? "g3e" : "g2"} recap-grid">
       <div class="card" data-a>${cardHead(t("Gegen deinen Schnitt"), rc.history_n ? t("letzte {n} Matches im selben Modus", { n: rc.history_n }) : "")}
         ${cmp || `<div class="muted">${t("Für einen Vergleich fehlen noch frühere Matches in diesem Modus.")}</div>`}</div>
-      <div class="card" data-a>${cardHead(t("Highlights"))}${hl}
-        <div class="rc-tip"><div class="lbl">${t("Fürs nächste Match")}</div>${esc(rc.tip)}</div>
+      ${tasks ? `<div class="card" data-a>${cardHead(t("Aufgaben"))}${tasks}</div>` : ""}
+      <div class="card" data-a>${cardHead(hl ? t("Highlights") : t("Fürs nächste Match"))}${hl}
+        <div class="rc-tip">${hl ? `<div class="lbl">${t("Fürs nächste Match")}</div>` : ""}${esc(rc.tip)}</div>
         ${recapFame(rc.fame)}
-        ${recapTasks(rc.tasks)}
         <div class="rc-actions"><button class="btn" id="rc-share">${t("Als Bild kopieren")}</button><button class="btn ghost" id="rc-detail">${t("Match-Details")}</button><span class="sync-msg" id="rc-msg"></span></div></div>
     </div></div>`;
 }
 function bindRecap(root, rc) {
   $("#rc-detail", root)?.addEventListener("click", () => showMatch(rc.match.match_id));
   $("#rc-fame-go", root)?.addEventListener("click", () => go("profile", "fame"));
-  $("#rc-tasks-go", root)?.addEventListener("click", () => go("analysis", "progress"));
+  $("#rc-tasks-go", root)?.addEventListener("click", () => go("analysis", "coach"));
   $("#rc-share", root)?.addEventListener("click", async (e) => {
     const m = rc.match;
     const c = await shareCard({
@@ -1243,6 +1264,8 @@ function utilTip(it, d) {
     lines.push(t("Standzeit {s} s", { s: fmt(it.dur, 0) }) + (it.verdict ? `, ${t(VERDICT[it.verdict][0])}` : ""));
     if (it.won || it.lost) lines.push(t("Duelle in der Nähe: {w} gewonnen, {l} verloren", { w: it.won, l: it.lost }));
     if (it.thru_death) lines.push(t("{n}× wurde ein Mitspieler durch diesen Smoke getötet", { n: it.thru_death }));
+    if (it.edge === "flush") lines.push(`<span class='res-w'>${t("schließt bündig mit dem Durchgang ab")}</span>`);
+    if (it.edge === "bulge") lines.push(`<span class='res-l'>${t("ragt auf deiner Seite heraus, besser rund {m} m weiter zum Gegner", { m: fmt(it.shift / 100, 1) })}</span>`);
     if (it.blocked) lines.push(t("{n} Sichtlinien blockiert", { n: it.blocked }));
   } else if (it.conv !== undefined) {
     lines.push(it.conv ? t("Danach {n} Kill(s) deines Teams in der Nähe", { n: it.conv }) : t("Kein Kill deines Teams danach"));
@@ -1262,7 +1285,11 @@ function utilMap(m, items, kills, d) {
     const [x, y] = pos(it.x, it.y);
     if (it.cat === "smoke") {
       const col = it.mine && it.verdict ? VERDICT[it.verdict][1] : it.ally ? "#b9c4e0" : "var(--enemy)";
-      return `<circle class="u-smoke ${it.mine ? "mine" : ""}" style="--i:${Math.min(i, 50)};--c:${col}" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${((it.radius || 420) * scale).toFixed(2)}" data-tip="${esc(utilTip(it, d))}"/>`;
+      const rad = ((it.radius || 420) * scale).toFixed(2);
+      const circle = `<circle class="u-smoke ${it.mine ? "mine" : ""}" style="--i:${Math.min(i, 50)};--c:${col}" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${rad}" data-tip="${esc(utilTip(it, d))}"/>`;
+      if (!it.mine || !it.fix) return circle;
+      const [fx, fy] = pos(it.fix[0], it.fix[1]);      // bessere Lage: bei einer einzelnen Runde immer, sonst beim Hovern
+      return `<g class="u-fix ${d && S.utilRound ? "on" : ""}">${circle}<g class="ghost"><circle cx="${fx.toFixed(2)}" cy="${fy.toFixed(2)}" r="${rad}"/><line x1="${x.toFixed(2)}" y1="${y.toFixed(2)}" x2="${fx.toFixed(2)}" y2="${fy.toFixed(2)}"/></g></g>`;
     }
     if (it.x2 !== undefined && it.x1 !== undefined) {   // Stolperdraht: Linie zwischen beiden Ankern
       const [ax, ay] = pos(it.x1, it.y1), [bx, by] = pos(it.x2, it.y2);
@@ -1376,7 +1403,7 @@ async function renderUtility() {
     <div class="hbars">${impCats.map((c) => `<div class="hbar"><span class="hb-name">${esc(d.cat_names[c] || c)}</span><div class="hb-track"><div class="grow" style="width:${imp[c].rate}%;background:${ucolor(c)}"></div></div><span class="hb-val num">${imp[c].rate}%</span><span class="hb-hs num">${t("{u} von {n}", { u: imp[c].used, n: imp[c].n })}</span></div>`).join("")}</div>
     <div class="faint" style="font-size:13px;margin-top:10px">${t("Flash und Concuss: 4 s danach, Aufklärung: 7 s, Schaden und Verlangsamung: 6 s, Fallen: solange sie stehen.")}</div></div>` : "";
   const smokeCard = sm ? `<div class="card" data-a>${cardHead(t("Wo deine Smokes liegen"))}${verdictBar}
-          <div class="stat-line tight"><span>${t("Sichtlinien blockiert")} <b>${sm.blocked}</b></span><span>${t("Kills durch Smoke")} <b class="res-w">${sm.thru_kill}</b> : <b class="res-l">${sm.thru_death}</b></span><span>${t("zu spät gesetzt")} <b>${sm.late_rounds}/${sm.smoke_rounds}</b></span><span>${t("Post-Plant")} <b>${sm.post_plant}</b></span></div></div>` : "";
+          <div class="stat-line tight"><span>${t("Sichtlinien blockiert")} <b>${sm.blocked}</b></span><span>${t("Kills durch Smoke")} <b class="res-w">${sm.thru_kill}</b> : <b class="res-l">${sm.thru_death}</b></span><span>${t("zu spät gesetzt")} <b>${sm.late_rounds}/${sm.smoke_rounds}</b></span><span>${t("Post-Plant")} <b>${sm.post_plant}</b></span>${sm.flush + sm.bulge ? `<span data-tip="${t("Smokes in Durchgängen, deren Rand auf deiner Seite mit den Kanten abschließt. Bei den anderen zeigt die Karte gestrichelt die bessere Lage.")}">${t("bündig im Durchgang")} <b>${sm.flush}/${sm.flush + sm.bulge}</b></span>` : ""}</div></div>` : "";
   const scopeNote = d.scope === "match" ? `<div class="scope-note" data-a>${t("Kennzahlen und Hinweise gelten nur für dieses Match.")}</div>` : "";
   v.innerHTML = progress + picker + mpick + scopeNote + `
     <div class="kpis">${[...smokeK, ...impK].slice(0, 3).concat(roundsK).join("")}</div>
@@ -1550,55 +1577,60 @@ function niceStep(raw) {
   const p = Math.pow(10, Math.floor(Math.log10(raw || 1))), f = raw / p;
   return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
 }
-async function renderProgress() {
-  await loadStats();
-  const d = await api(`progress?queue=${encodeURIComponent(S.queue)}&limit=${S.limit}`);
-  if (pageKey() !== "progress") return;
-  const v = view();
+// Bausteine der Coach-Seite: Aufgaben (oben) und Entwicklung (unten)
+function taskSection(d) {
   const tasks = d.tasks || [], hist = d.history || [];
-  const taskHtml = `<div class="card" data-a>
+  return `<div class="card" data-a>
       <div class="card-head"><h3>${t("Deine Aufgaben")}</h3><span class="hint">${t("Aus deinen letzten Matches abgeleitet, jeweils für die nächsten 5 vollen Matches")}</span>
       ${d.finished ? `<span class="end faint">${t("{d} von {n} geschafft", { d: d.done, n: d.finished })}</span>` : ""}</div>
       ${tasks.length ? `<div class="task-grid">${tasks.map(taskCard).join("")}</div>` : `<div class="muted">${t("Sobald 10 volle Matches gespeichert sind, bekommst du hier Aufgaben.")}</div>`}
       ${hist.length ? `<details class="task-hist"><summary>${t("Bisherige Aufgaben")}</summary><ul>${hist.map((h) => `<li><span class="task-res ${h.status}">${h.status === "done" ? t("Geschafft") : t("Nicht geschafft")}</span><span>${esc(h.title)}</span><span class="faint">${t("Ziel {z}, erreicht {v}", { z: esc(h.target_fmt), v: esc(h.result_fmt || "–") })}</span><span class="faint">${dateShort(h.finished_ms)}</span></li>`).join("")}</ul></details>` : ""}
     </div>`;
-  if (d.empty) {
-    v.innerHTML = taskHtml + empty(t("Noch zu wenig Daten"), t("Für den Verlauf braucht es mindestens 3 volle Matches in diesem Modus."));
-  } else {
+}
+function devSection(d) {
+  if (d.empty) return "";
+  return `<h2 class="sec-title" data-a>${t("Deine Entwicklung")}<span>${t("alle Agenten")}</span></h2><div class="dev-tiles">${d.order.map((k) => devTile(d, k)).join("")}</div>
+    <div class="card" data-a><div class="card-head"><h3 id="dev-title"></h3>
+      <span class="hint">${t("Punkte: einzelne Matches, farbig nach Sieg oder Niederlage. Linie: Schnitt der letzten 5. Lobby: Schnitt der anderen Spieler in deinen Matches.")}</span></div>
+      <div id="devchart" class="chart-wrap"></div>
+      <div class="faint dev-foot">${t("Vergleich: letzte 10 Matches gegen die 20 davor. Bei der First-Death-Quote (Anteil der Runden, in denen du als Erster stirbst) ist weniger besser.")}</div></div>`;
+}
+function bindDev(v, d) {
+  $$("[data-skip]", v).forEach((b) => b.addEventListener("click", async () => { b.disabled = true; await post("task", { id: +b.dataset.skip, action: "skip" }); S.liveTasks = null; S.animate = false; renderCoach(); }));
+  if (d.empty) return;
+  const draw = () => {
     const k = d.order.includes(S.devMetric) ? S.devMetric : "hs";
-    const m = d.meta[k];
-    v.innerHTML = taskHtml + `
-      <div class="dev-tiles">${d.order.map((kk) => devTile(d, kk)).join("")}</div>
-      <div class="card" data-a><div class="card-head"><h3>${t("Verlauf: {m}", { m: esc(m.name) })}</h3>
-        <span class="hint">${t("Punkte: einzelne Matches, farbig nach Sieg oder Niederlage. Linie: Schnitt der letzten 5. Lobby: Schnitt der anderen Spieler in deinen Matches.")}</span></div>
-        <div id="devchart" class="chart-wrap"></div>
-        <div class="faint dev-foot">${t("Vergleich: letzte 10 Matches gegen die 20 davor. Bei der First-Death-Quote (Anteil der Runden, in denen du als Erster stirbst) ist weniger besser.")}</div></div>`;
+    $("#dev-title", v).textContent = t("Verlauf: {m}", { m: d.meta[k].name });
+    $$(".dev-tile", v).forEach((b) => b.classList.toggle("active", b.dataset.metric === k));
     drawDev($("#devchart", v), d, k);
-    $$(".dev-tile", v).forEach((b) => b.addEventListener("click", () => { S.devMetric = b.dataset.metric; S.animate = false; renderProgress(); }));
-  }
-  $$("[data-skip]", v).forEach((b) => b.addEventListener("click", async () => { b.disabled = true; await post("task", { id: +b.dataset.skip, action: "skip" }); S.animate = true; renderProgress(); }));
-  finishRender();
+  };
+  $$(".dev-tile", v).forEach((b) => b.addEventListener("click", () => { S.devMetric = b.dataset.metric; draw(); }));
+  draw();
 }
 
 // Aufgaben im Rückblick
 function recapTasks(list) {
   if (!list || !list.length) return "";
-  return `<div class="rc-fame rc-tasks"><div class="lbl">${t("Aufgaben")}</div><ul>${list.map((x) => {
+  return `<div class="rc-fame rc-tasks"><ul>${list.map((x) => {
     const end = x.status === "done" ? `<span class="task-res done">${t("Geschafft")}</span>` : x.status === "failed" ? `<span class="task-res failed">${t("Nicht geschafft")}</span>` : `<span class="faint">${x.k}/${x.need}</span>`;
     const needLine = x.need_text ? `<div class="rc-need ${x.need_state}">${x.status === "active" && x.k < x.need ? `${t("Bisher {v}.", { v: esc(x.current_fmt) })} ` : ""}${esc(x.need_text)}</div>` : "";
     return `<li><span class="pip ${x.hit ? "hit" : "miss"}"></span><span>${esc(x.title)}</span><b class="num">${esc(x.v)}</b><span class="faint">${t("Ziel {z}", { z: esc(x.target_fmt) })}</span>${end}${needLine}</li>`;
-  }).join("")}</ul><button class="link-btn" id="rc-tasks-go">${t("Zur Entwicklung")}</button></div>`;
+  }).join("")}</ul><button class="link-btn" id="rc-tasks-go">${t("Zu deinen Aufgaben")}</button></div>`;
 }
 
 async function renderCoach() {
   await loadStats();
-  const d = await api(`coach?agent=${encodeURIComponent(S.coachAgent || "")}&queue=${encodeURIComponent(S.queue)}&limit=${Math.max(S.limit, 100)}`);
+  const [d, dev] = await Promise.all([
+    api(`coach?agent=${encodeURIComponent(S.coachAgent || "")}&queue=${encodeURIComponent(S.queue)}&limit=${Math.max(S.limit, 100)}`),
+    api(`progress?queue=${encodeURIComponent(S.queue)}&limit=${S.limit}`)]);
+  if (pageKey() !== "coach") return;
   const v = view();
   const picker = `<div class="agent-pick" data-a>${(d.agents || []).map((a) => `<button class="apick ${a.id === d.agent_id ? "active" : ""}" data-agent="${esc(a.id)}" title="${esc(a.agent.name)}: ${t("{n} Matches", { n: a.n })}">${agentIcon(a.agent, "sm")}<span>${esc(a.agent.name)}</span><small>${a.n}</small></button>`).join("")}</div>`;
-  if (d.empty) { v.innerHTML = picker + empty(t("Noch keine Matches auf diesem Agenten"), t("Wähle oben einen Agenten, den du gespielt hast.")); bindCoach(v); return finishRender(); }
+  const top = taskSection(dev) + `<h2 class="sec-title" data-a>${t("Hinweise je Agent")}</h2>` + picker;
+  if (d.empty) { v.innerHTML = top + empty(t("Noch keine Matches auf diesem Agenten"), t("Wähle oben einen Agenten, den du gespielt hast.")) + devSection(dev); bindCoach(v); bindDev(v, dev); return finishRender(); }
   const m = d.me, showOther = d.use_bench;
   const mo = { label: t("Dein Ø mit {agent}", { agent: d.agent.name }) };
-  v.innerHTML = picker + `
+  v.innerHTML = top + `
     <div class="coach-head hero" data-a>${agentIcon(d.agent)}
       <div><div class="ch-name">${esc(d.agent.name)}</div><div class="muted">${d.role_name ? esc(d.role_name) + ", " : ""}${t("{n} Matches, {wr}% gewonnen, {acs} ACS, K/D {kd}", { n: m.matches, wr: m.wr, acs: m.acs, kd: fmt(m.kd, 2) })}</div>
         ${d.role_focus ? `<div class="ch-focus">${esc(d.role_focus)}</div>` : ""}</div>
@@ -1620,12 +1652,13 @@ async function renderCoach() {
         </tbody></table>
         <div class="card-head" style="margin-top:22px"><h3>${t("Verlauf")}</h3><span class="hint">${t("ACS pro Match")}</span></div>${trendChart(d.trend)}</div>
     </div>
-    <div class="faint" style="font-size:12px;margin-top:14px" data-a>${t("Die Hinweise entstehen automatisch aus deinen gespeicherten Matches und zeigen, wo die Daten deutlich abweichen. Ob das an dir, deinem Team oder an Zufall liegt, kann die Auswertung nicht wissen.")}</div>`;
+    <div class="faint" style="font-size:12px;margin-top:14px" data-a>${t("Die Hinweise entstehen automatisch aus deinen gespeicherten Matches und zeigen, wo die Daten deutlich abweichen. Ob das an dir, deinem Team oder an Zufall liegt, kann die Auswertung nicht wissen.")}</div>` + devSection(dev);
   bindCoach(v);
+  bindDev(v, dev);
   finishRender();
 }
 function bindCoach(v) {
-  $$("[data-agent]", v).forEach((b) => b.addEventListener("click", () => { S.coachAgent = b.dataset.agent; S.animate = true; renderCoach(); }));
+  $$("[data-agent]", v).forEach((b) => b.addEventListener("click", () => { S.coachAgent = b.dataset.agent; S.animate = false; renderCoach(); }));
 }
 
 // ================================================================== Einstellungen
@@ -1656,7 +1689,7 @@ async function renderSettings() {
       <div class="setting"><div><div>${t("Overlay")}</div><div class="desc">${t("Kleines Fenster, das über anderen Fenstern bleibt: Ränge, Partys und Siegchance auf einen Blick. Über dem Spiel sichtbar, wenn Valorant im Modus „Vollbild im Fenster“ läuft.")}</div></div><button class="btn" id="s-overlay">${t("Overlay öffnen")}</button></div>
       <div class="setting"><div><div>${t("Siegchance anzeigen")}</div><div class="desc">${t("Zeigt im laufenden Match die geschätzte Siegchance deines Teams. Sie ist eine grobe Schätzung aus Rang, Momentum und Form.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="show_prediction" ${c.show_prediction !== false ? "checked" : ""}><span></span></label></div>
-      <div class="setting"><div><div>${t("Aufgaben im Live-Match")}</div><div class="desc">${t("Zeigt deine laufenden Aufgaben aus der Entwicklung im Live-Match und im Overlay, damit du dein Ziel im Blick hast.")}</div></div>
+      <div class="setting"><div><div>${t("Aufgaben im Live-Match")}</div><div class="desc">${t("Zeigt deine laufenden Aufgaben aus dem Coach im Live-Match und im Overlay, damit du dein Ziel im Blick hast.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="show_live_tasks" ${c.show_live_tasks !== false ? "checked" : ""}><span></span></label></div>
       <div class="setting"><div><div>${t("Gegner-Scouting")}</div><div class="desc">${t("Lädt im laufenden Match die letzten Matches jedes Gegners und zeigt Stärken und Schwächen. Braucht etwa eine Minute und viele Anfragen an Riot. Spieler im Streamer-Modus werden nicht analysiert.")}</div></div>
         <label class="switch"><input type="checkbox" data-k="scout_enemies" ${c.scout_enemies ? "checked" : ""}><span></span></label></div>

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 
 from .analysis import derived
-from .i18n import tr
+from .i18n import nf, tr
 
 BUCKETS = [(0, 45, "unter 45 %"), (45, 55, "45 bis 55 %"), (55, 101, "über 55 %")]
 
@@ -206,3 +206,84 @@ def fame_for_match(row: dict, history: list[dict], lang: str = "de") -> dict:
                       "prev": fame_value(fmt, best_before) if best_before is not None else None})
     items.sort(key=lambda i: (i["rank"], -i["of"]))
     return {"counts": True, "items": items, "games": sum(1 for r in history if fame_eligible(r))}
+
+
+# ================================================================ Agentenauswahl
+def agent_help(rows: list[dict], map_id: str) -> dict:
+    """Deine Agenten auf dieser Map, dazu ihre Werte auf allen Maps. rows: volle Matches."""
+    by = {}
+    for r in rows:
+        a = by.setdefault((r["agent"] or "").lower(), {"here": [], "all": []})
+        a["all"].append(r)
+        if (r["map_id"] or "").lower() == map_id.lower():
+            a["here"].append(r)
+
+    def block(rs):
+        rounds = sum(r["rounds"] for r in rs) or 1
+        return {"n": len(rs), "wr": round(100 * sum(r["won"] for r in rs) / len(rs)),
+                "kd": round(sum(r["kills"] for r in rs) / max(sum(r["deaths"] for r in rs), 1), 2),
+                "acs": round(sum(r["score"] for r in rs) / rounds)} if rs else None
+
+    out = [{"id": k, "here": block(v["here"]), "all": block(v["all"])} for k, v in by.items() if k]
+    # Zuerst Agenten mit Matches auf der Map: Siegquote zur Mitte gezogen, damit 1 von 1 nicht vor 6 von 9 steht
+    def key(a):
+        b = a["here"] or a["all"]
+        wins = b["wr"] * b["n"] / 100
+        return (0 if a["here"] else 1, -(wins + 2.5) / (b["n"] + 5), -b["n"])
+    out.sort(key=key)
+    return {"agents": out[:6], "games": sum(len(v["here"]) for v in by.values())}
+
+
+# ================================================================ Tagesbilanz
+TILT_GAP = 3 * 3600 * 1000      # so lange Pause beendet eine Serie
+TILT_MIN = 10
+
+
+def _after_two_losses(rows: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Matches direkt nach zwei Niederlagen am Stück (ohne lange Pause) und alle übrigen."""
+    after, rest = [], []
+    for i, r in enumerate(rows):
+        a, b = (rows[i - 2], rows[i - 1]) if i >= 2 else (None, None)
+        hit = (a and not a["won"] and not b["won"] and r["start_ms"] - b["start_ms"] < TILT_GAP
+               and b["start_ms"] - a["start_ms"] < TILT_GAP)
+        (after if hit else rest).append(r)
+    return after, rest
+
+
+def day_report(rows: list[dict], rr: dict, start_ms: float, lang: str = "de") -> dict:
+    """rows: volle Matches, alt → neu."""
+    day = [r for r in rows if r["start_ms"] >= start_ms]
+    if not day:
+        return {"empty": True}
+    before = [r for r in rows if r["start_ms"] < start_ms][-30:]
+
+    def kd(rs):
+        return sum(r["kills"] for r in rs) / max(sum(r["deaths"] for r in rs), 1)
+
+    def acs(rs):
+        return sum(r["score"] for r in rs) / max(sum(r["rounds"] for r in rs), 1)
+
+    gained = [rr[r["match_id"]] for r in day if rr.get(r["match_id"]) is not None]
+    streak = 0
+    for r in reversed(day):
+        if r["won"] != day[-1]["won"]:
+            break
+        streak += 1
+    draws = sum(1 for r in day if r["score_red"] == r["score_blue"])
+    wins = sum(1 for r in day if r["won"])
+    out = {"n": len(day), "wins": wins, "losses": len(day) - wins - draws, "draws": draws,
+           "rr": sum(gained) if gained else None, "kd": round(kd(day), 2), "acs": round(acs(day)),
+           "kd_avg": round(kd(before), 2) if len(before) >= 5 else None,
+           "acs_avg": round(acs(before)) if len(before) >= 5 else None,
+           "results": [{"match_id": r["match_id"], "won": bool(r["won"]), "draw": r["score_red"] == r["score_blue"],
+                        "rr": rr.get(r["match_id"])} for r in day], "hint": None}
+    # Hinweis nur, wenn es gerade passt und die eigenen Daten es deutlich zeigen
+    if not day[-1]["won"] and streak >= 2 and not day[-1]["score_red"] == day[-1]["score_blue"]:
+        after, rest = _after_two_losses(rows)
+        if len(after) >= TILT_MIN and len(rest) >= TILT_MIN:
+            wa, wr = (100 * sum(r["won"] for r in x) / len(x) for x in (after, rest))
+            if wr - wa >= 12 and kd(rest) - kd(after) >= 0.05:
+                out["hint"] = tr(lang, "Nach zwei Niederlagen am Stück gewinnst du nur {a} % deiner Matches (sonst {b} %), "
+                                       "und deine K/D fällt von {k} auf {l}. Eine Pause könnte sich lohnen.",
+                                 a=round(wa), b=round(wr), k=nf(lang, kd(rest), 2), l=nf(lang, kd(after), 2))
+    return out

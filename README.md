@@ -44,6 +44,10 @@ Layout: **Live** · **Stats** (Overview, Matches, Teammates, Hall of Fame) · **
 - Small window that stays on top: map, win chance and both teams with rank, party and the most important scouting tag. Open it with the button next to the gear icon or in the settings.
 - Visible over the game when Valorant runs in "Windowed fullscreen"; in exclusive fullscreen Windows hides it
 
+**Agent select and today's record**
+- During agent select: your own win rate, K/D and number of matches per agent on this map; agents already locked by teammates are greyed out
+- In the menu: today's wins, losses, RR, K/D and ACS compared with your average. If your data clearly shows that you play worse after two losses in a row, ValoScope suggests a break.
+
 **Win chance** (during the match)
 - Estimated win probability for your team vs. the enemy, built from average rank, momentum (wins in each player's last 5 matches, extra weight for losing streaks), act win rate and form from scouting (K/D vs. their lobbies)
 - Every factor is listed with its effect in percentage points, so you can see why. Deliberately conservative (20–80 %), because a single match has a lot of chance.
@@ -76,6 +80,7 @@ Layout: **Live** · **Stats** (Overview, Matches, Teammates, Hall of Fame) · **
 - Linked to the match via the match ID in the replay header – also for replays you download days later
 - Detects every ability with time, position and duration, including buy-phase setups: smokes, walls, flashes and concussions, recon, mollies, traps, heals, ultimates. The mapping of game objects has been checked on real replays for 20+ agents; the real ability names from the game data are shown. Where the replay only knows where an ability was thrown from (e.g. flashes, drones), the tooltip says so. The caster is identified through their ability object, which also works for mirror picks (e.g. Miks on both teams).
 - Smokes are rated using the player positions from every kill in Riot's match data: between the teams, too close to your own team (gives the enemy space) or deep in enemy space; blocked sightlines, kills and deaths through the smoke, duels won nearby, timing relative to the round's first kill, post-plant
+- Smokes in passages: ValoScope measures the walls from the minimap and checks whether the smoke lines up with the edges on your side. If it sticks out, enemies can move inside the smoke and come out at different angles; the map then shows the better spot as a dashed circle. Open areas and unclear cases are not rated.
 - Flash, concuss, recon, traps and damage: did your team get a kill nearby shortly after?
 - The page adapts to the agent: smoke analysis only for agents with smokes, otherwise the impact of their flashes, recon, traps and damage
 - Filters per ability type on the map (Shift-click: show only that type). Tripwires are drawn as a line between their anchors.
@@ -94,6 +99,7 @@ Layout: **Live** · **Stats** (Overview, Matches, Teammates, Hall of Fame) · **
 - RR history chart with rank tiers, for the current act or overall, with winning and losing streaks highlighted and the RR change, best point and longest streak above it
 - Breakdown by map and agent, streak of the last 20 matches
 - **Progress & tasks:** charts for headshot rate, K/D, ACS, ADR, KAST and first death rate per match with a 5-match average and your lobby average as reference. From these, ValoScope derives up to three tasks for your next 5 full matches (e.g. "More headshots: your lobbies are at 25 %, you at 18 %, goal 22.5 %") and tracks whether you made them. Your current tasks are also shown in the live match and in the overlay.
+- All of this is on one page: tasks on top, then tips per agent, then your progress charts.
 - **Hall of Fame:** your best single-match values from won matches (13+ rounds) – highest K/D, most kills, highest ACS, ADR, headshot rate and KAST, most first kills, assists, multi-kills and aces, fewest deaths – top 3 each with date, map and agent. "With mates" includes friends from your party. The recap shows which Hall of Fame places a match reached.
 - Win rate together with party members
 - Match list with full scoreboard and round history per match
@@ -184,6 +190,7 @@ GitHub (updates) ─────┘          ▼
 | `prediction.py` | Win chance from rank, momentum, act win rate and form |
 | `insights.py` | Post-match recap, win-chance accuracy, shared matches |
 | `replay.py`, `ue_replay.py` | Valorant replays (`.vrf`): Unreal Engine 5 network stream, objects with positions |
+| `passages.py` | Read walls from the minimap, check smokes in passages |
 | `utility.py` | Detect utility, assign the caster, rate smokes and support |
 | `updater.py` | Update check on GitHub, checksum, replacing the exe |
 | `i18n.py` | Translations of backend texts |
@@ -258,6 +265,10 @@ Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler, Ruhmeshalle)
 - Kleines Fenster, das im Vordergrund bleibt: Map, Siegchance und beide Teams mit Rang, Party und der wichtigsten Scouting-Markierung. Öffnen über den Knopf neben dem Zahnrad oder in den Einstellungen.
 - Über dem Spiel sichtbar, wenn Valorant im Modus „Vollbild im Fenster“ läuft; im exklusiven Vollbild blendet Windows es aus
 
+**Agentenauswahl und Tagesbilanz**
+- In der Agentenauswahl: deine eigene Siegquote, K/D und Spielezahl je Agent auf dieser Map; schon gewählte Agenten sind ausgegraut
+- Im Menü: Siege, Niederlagen, RR, K/D und ACS von heute im Vergleich zu deinem Schnitt. Zeigen deine Daten deutlich, dass du nach zwei Niederlagen am Stück schlechter spielst, schlägt ValoScope eine Pause vor.
+
 **Siegchance** (im laufenden Match)
 - Geschätzte Siegwahrscheinlichkeit für dein Team gegen den Gegner aus Ø-Rang, Momentum (Siege in den letzten 5 Matches jedes Spielers, Niederlagenserien zählen extra), Siegquote im Act und Form aus dem Scouting (K/D im Vergleich zur eigenen Lobby)
 - Jeder Faktor steht mit seinem Einfluss in Prozentpunkten daneben. Bewusst zurückhaltend (20–80 %), weil ein einzelnes Match viel Zufall hat.
@@ -290,6 +301,7 @@ Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler, Ruhmeshalle)
 - Verknüpfung mit dem Match über die Match-ID im Replay-Kopf, also auch für Replays, die du erst Tage später lädst
 - Erkennt jede Fähigkeit mit Zeitpunkt, Position und Standzeit, auch Setups aus der Kaufphase. Die Zuordnung der Spielobjekte ist für über 20 Agenten an echten Replays geprüft; angezeigt werden die echten Fähigkeitsnamen aus den Spieldaten. Wo das Replay nur den Wurfort kennt (z. B. Flashes, Drohnen), steht das im Tooltip: Smokes, Wände, Flashes und Concussions, Aufklärung, Mollys, Fallen, Heilung, Ultimates. Der Werfer wird über sein Fähigkeiten-Objekt bestimmt, das funktioniert auch bei Spiegel-Picks (z. B. Miks in beiden Teams).
 - Smokes werden mit den Spielerpositionen aus jedem Kill der Riot-Matchdaten bewertet: zwischen den Teams, zu nah am eigenen Team (gibt dem Gegner Raum) oder tief beim Gegner; geblockte Sichtlinien, Kills und Tode durch den Smoke, gewonnene Duelle in seiner Nähe, Timing gegenüber dem ersten Kill der Runde, Post-Plant
+- Smokes in Durchgängen: ValoScope misst die Wände anhand der Minimap und prüft, ob die Smoke auf deiner Seite bündig mit den Kanten abschließt. Ragt sie heraus, kann sich der Gegner im Rauch bewegen und aus verschiedenen Winkeln kommen; die Karte zeigt dann gestrichelt die bessere Lage. Offene Flächen und unklare Fälle werden nicht bewertet.
 - Flash, Concuss, Aufklärung, Fallen und Schaden: Hat dein Team kurz danach in der Nähe einen Kill gemacht?
 - Die Seite passt sich an den Agenten an: Smoke-Auswertung nur bei Agenten mit Smokes, sonst die Wirkung von Flashes, Aufklärung, Fallen und Schaden
 - Filter pro Fähigkeitsart auf der Karte (Shift-Klick: nur diese Art). Stolperdrähte erscheinen als Linie zwischen ihren Ankern.
@@ -308,6 +320,7 @@ Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler, Ruhmeshalle)
 - RR-Verlauf als Diagramm mit Rang-Stufen, für den aktuellen Act oder insgesamt, mit hervorgehobenen Sieges- und Niederlagenserien sowie RR-Änderung, bestem Stand und längster Serie darüber
 - Auswertung nach Map und nach Agent, Serie der letzten 20 Matches
 - **Entwicklung & Aufgaben:** Grafiken zu HS-Quote, K/D, ACS, ADR, KAST und First-Death-Quote je Match, mit Schnitt über 5 Matches und dem Schnitt deiner Lobbys als Vergleich. Daraus leitet ValoScope bis zu drei Aufgaben für deine nächsten 5 vollen Matches ab (z. B. „Mehr Kopftreffer: deine Lobbys liegen bei 25 %, du bei 18 %, Ziel 22,5 %“) und rechnet danach ab, ob du sie geschafft hast. Die laufenden Aufgaben stehen auch im Live-Match und im Overlay.
+- Alles steht auf einer Seite: oben die Aufgaben, dann die Hinweise je Agent, darunter deine Entwicklung.
 - **Ruhmeshalle:** deine besten Einzelwerte aus gewonnenen Matches (ab 13 Runden) – höchste K/D, meiste Kills, höchster ACS, ADR, HS-Quote und KAST, meiste First Kills, Assists, Multi-Kills und Aces, wenigste Tode – jeweils die Top 3 mit Datum, Map und Agent. „Mit Mates“ bezieht Freunde aus deiner Party mit ein. Der Rückblick zeigt, welche Plätze ein Match erreicht hat.
 - Winrate zusammen mit Party-Mitgliedern
 - Match-Liste mit komplettem Scoreboard und Runden-Verlauf je Match
@@ -396,6 +409,7 @@ GitHub (Updates) ─────┘          ▼
 | `prediction.py` | Siegchance aus Rang, Momentum, Act-Siegquote und Form |
 | `insights.py` | Rückblick nach dem Match, Prüfung der Siegchance, gemeinsame Matches |
 | `replay.py`, `ue_replay.py` | Valorant-Replays (`.vrf`): Unreal-Engine-5-Netzwerkstrom, Objekte mit Position |
+| `passages.py` | Wände aus der Minimap lesen, Smokes in Durchgängen prüfen |
 | `utility.py` | Utility erkennen, Werfer zuordnen, Smokes und Support bewerten |
 | `updater.py` | Update-Prüfung auf GitHub, Prüfsumme, Austausch der Exe |
 | `i18n.py` | Übersetzungen der Texte aus dem Backend |

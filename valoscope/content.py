@@ -1,6 +1,7 @@
 """Spielinhalte (Agenten, Maps, Ränge, Skins, Acts) – von valorant-api.com, lokal gecacht."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import time
@@ -131,6 +132,7 @@ class Content:
                 "name": m["displayName"], "splash": self.img(m.get("splash")), "icon": self.img(m.get("listViewIcon")),
                 # Minimap + Umrechnung Spielkoordinaten -> Bild (für die Todes-Karte)
                 "minimap": self.img(m.get("displayIcon")),
+                "minimap_url": m.get("displayIcon"),
                 "xm": m.get("xMultiplier"), "ym": m.get("yMultiplier"),
                 "xa": m.get("xScalarToAdd"), "ya": m.get("yScalarToAdd"),
             }
@@ -152,6 +154,19 @@ class Content:
         if not url:
             return None
         return f"/img?u={quote(url, safe='')}" if self.proxy_images else url
+
+    def image(self, url: str) -> bytes:
+        """Bilddaten, aus demselben Ordner, den auch der lokale Server als Bild-Cache nutzt."""
+        folder = os.path.join(self.cache_dir, "img")
+        path = os.path.join(folder, hashlib.sha1(url.encode()).hexdigest() + os.path.splitext(url)[1][:5])
+        if not os.path.exists(path):
+            r = requests.get(url, timeout=15)
+            r.raise_for_status()
+            os.makedirs(folder, exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(r.content)
+        with open(path, "rb") as f:
+            return f.read()
 
     def load_acts(self, riot_content: dict | None) -> None:
         """Acts aus dem Riot content-service (enthält IsActive)."""

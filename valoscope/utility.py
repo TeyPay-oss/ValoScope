@@ -20,7 +20,7 @@ from statistics import median
 from .deaths import attacking_team
 from .i18n import nf, tr
 
-VERSION = 9  # bei Änderungen an der Extraktion hochzählen -> Cache wird neu aufgebaut
+VERSION = 10  # bei Änderungen an der Extraktion hochzählen -> Cache wird neu aufgebaut
 
 # Codename im Spiel -> Anzeigename (Rückfall, wenn valorant-api.com keinen assetPath liefert)
 CODENAMES = {
@@ -522,6 +522,17 @@ def evaluate(rep: dict, md: dict, me: str, agent_code_of: dict) -> dict:
                 best, best_d = owners[0][1], d
         return best
 
+    # Welcher der beiden Spawns gehört in Runde 1 den Angreifern? (für die Bewertung der Smoke-Kanten)
+    attack_spawn = None
+    if rep.get("spawns"):
+        vote = 0
+        for a in rep.get("abilities", []):
+            owners = code_owner.get(a["code"], [])
+            if a["t"] < 30 and len(owners) == 1:
+                near = min((0, 1), key=lambda i: math.dist((a["x"], a["y"]), rep["spawns"][i]))
+                vote += 1 if (owners[0][1] == attacking_team(0)) == (near == 0) else -1
+        attack_spawn = None if not vote else 0 if vote > 0 else 1
+
     items = []
     mirror_skipped = 0
     for u in rep["util"]:
@@ -548,6 +559,11 @@ def evaluate(rep: dict, md: dict, me: str, agent_code_of: dict) -> dict:
               "post_plant": r in plant_rt and rt > plant_rt[r]}
         if u["cat"] == "smoke":
             _rate_smoke(it, snaps, team, team_of, SMOKE_RADIUS.get(u["code"], DEFAULT_RADIUS))
+            # Nach dem Plant sind die Laufwege andere, dann ist "eigene Seite" nicht mehr eindeutig
+            if u.get("edge") and attack_spawn is not None and not it["post_plant"]:
+                e = u["edge"][attack_spawn if side == "attack" else 1 - attack_spawn]
+                if e:
+                    it.update(edge=e["edge"], fix=e.get("fix"), shift=e.get("shift"))
         elif u["cat"] in RATED:
             window, radius = RATED[u["cat"]]
             if window is None:                    # Fallen: solange sie stehen (höchstens 60 s)
@@ -672,6 +688,8 @@ def summarize(evals: list[dict], lang: str = "de") -> dict:
                  "median_rt": round(median(s["rt"] for s in smokes), 1),
                  "late_rounds": late, "smoke_rounds": len(rounds_with_smoke),
                  "post_plant": sum(1 for s in smokes if s["post_plant"]),
+                 "flush": sum(1 for s in smokes if s.get("edge") == "flush"),
+                 "bulge": sum(1 for s in smokes if s.get("edge") == "bulge"),
                  "median_dur": round(median(s["dur"] for s in smokes), 1)}
 
     # Wirkung je Kategorie (Kill deines Teams kurz danach in der Nähe)
@@ -696,6 +714,18 @@ def summarize(evals: list[dict], lang: str = "de") -> dict:
             tips.append({"tone": "good", "title": T("Smokes trennen die Teams sauber"),
                          "text": T("{p} % deiner Smokes lagen zwischen deinem Team und dem Gegner – "
                                    "genau dort nehmen sie Sichtlinien weg.", p=smoke["between"])})
+        doors = smoke["flush"] + smoke["bulge"]
+        if smoke["bulge"] >= 2 and smoke["bulge"] / doors >= 0.35:
+            shift = median(s["shift"] for s in smokes if s.get("edge") == "bulge")
+            tips.append({"tone": "bad", "title": T("Smokes ragen aus dem Durchgang"),
+                         "text": T("{n} von {d} Smokes in Durchgängen ragen auf deiner Seite heraus. Der Gegner kann sich im "
+                                   "Rauch bewegen und aus verschiedenen Winkeln kommen. Setz sie etwas weiter zum Gegner "
+                                   "(meist rund {m} m), sodass der Rand auf deiner Seite bündig mit den Kanten abschließt.",
+                                   n=smoke["bulge"], d=doors, m=N(shift / 100, 1))})
+        elif doors >= 4 and smoke["flush"] / doors >= 0.75:
+            tips.append({"tone": "good", "title": T("Smokes schließen bündig ab"),
+                         "text": T("{n} von {d} Smokes in Durchgängen schließen mit den Kanten ab. Der Gegner kommt nur "
+                                   "durch die Öffnung, und du kannst vorzielen.", n=smoke["flush"], d=doors)})
         if smoke["thru_death"] >= 2:
             tips.append({"tone": "bad", "title": T("Tode durch eigene Smokes"),
                          "text": T("{n}× hat der Gegner einen Mitspieler durch einen deiner aktiven Smokes hindurch "
