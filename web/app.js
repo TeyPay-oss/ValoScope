@@ -1039,9 +1039,9 @@ async function renderFame() {
   const v = view();
   const head = `<div class="fame-head" data-a>
       <div>${seg("fame-seg", [["me", t("Du")], ["mates", t("Mit Mates")]], S.fameScope)}</div>
-      <div class="faint">${t("Es zählen nur gewonnene Matches ab 13 Runden.")}${d.games ? " " + t("{n} Siege ausgewertet", { n: d.games }) : ""}${S.fameScope === "mates" && d.mates ? ", " + t("{n} Mates aus deiner Party", { n: d.mates }) : ""}</div></div>`;
+      <div class="faint">${t("Es zählen Matches, in denen ein Team mindestens 13 Runden geholt hat, auch Niederlagen und Overtime.")}${d.games ? " " + t("{n} Matches ausgewertet", { n: d.games }) : ""}${S.fameScope === "mates" && d.mates ? ", " + t("{n} Mates aus deiner Party", { n: d.mates }) : ""}</div></div>`;
   if (d.empty) {
-    v.innerHTML = head + empty(t("Noch keine Einträge"), S.fameScope === "mates" ? t("Gewinn ein Match zusammen mit Freunden in deiner Party, dann erscheinen ihre Bestwerte hier.") : t("Sobald du ein Match gewinnst, landen deine besten Werte hier."));
+    v.innerHTML = head + empty(t("Noch keine Einträge"), S.fameScope === "mates" ? t("Spiel ein volles Match zusammen mit Freunden in deiner Party, dann erscheinen ihre Bestwerte hier.") : t("Nach deinem ersten vollen Match landen deine besten Werte hier."));
   } else {
     v.innerHTML = head + `<div class="fame-grid">${d.categories.map((c) => {
       const [first, ...rest] = c.entries;
@@ -1069,7 +1069,7 @@ async function renderFame() {
 // Ruhmeswerte im Rückblick nach dem Match
 function recapFame(f) {
   if (!f) return "";
-  if (!f.counts) return `<div class="rc-fame"><div class="lbl">${t("Ruhmeshalle")}</div><div class="faint">${f.reason === "lost" ? t("Niederlagen zählen nicht für die Ruhmeshalle.") : t("Zu kurz für die Ruhmeshalle: es zählen nur Matches ab 13 Runden.")}</div></div>`;
+  if (!f.counts) return `<div class="rc-fame"><div class="lbl">${t("Ruhmeshalle")}</div><div class="faint">${t("Zu kurz für die Ruhmeshalle: Ein Team muss mindestens 13 Runden geholt haben.")}</div></div>`;
   const top = f.items.filter((i) => i.rank <= 3);
   const list = (top.length ? top : f.items.slice(0, 1)).map((i) => {
     const badge = i.record ? `<span class="fame-new">${t("Neuer Rekord")}</span>` : `<span class="medal ${MEDAL[i.rank - 1] || ""}">${i.rank}</span>`;

@@ -104,7 +104,7 @@ Layout: **Live** · **Stats** (Overview, Matches, Teammates, Hall of Fame) · **
 - Attack and defence are judged separately: tips say which side they apply to and use that side's numbers. New: needless pushes as a defender (deaths before the plant in the attackers' half, derived from walking distances on the map; not on Fracture) and too much risk after the plant on attack. Deaths and Utility can be filtered by side.
 - Overrotating: rounds in which you started at the site that was planted later, but had already left. Tips on pushes, post-plant risk and rotations name the latest rounds so you can check them in the replay.
 - All of this is on one page: tasks on top, then tips per agent, then your progress charts.
-- **Hall of Fame:** your best single-match values from won matches (13+ rounds) – highest K/D, most kills, highest ACS, ADR, headshot rate and KAST, most first kills, assists, multi-kills and aces, fewest deaths – top 3 each with date, map and agent. "With mates" includes friends from your party. The recap shows which Hall of Fame places a match reached.
+- **Hall of Fame:** your best single-match values from full matches, won or lost (one team reached 13 rounds, overtime included) – highest K/D, most kills, highest ACS, ADR, headshot rate and KAST, most first kills, assists, multi-kills and aces, fewest deaths – top 3 each with date, map and agent. "With mates" includes friends from your party. The recap shows which Hall of Fame places a match reached.
 - Win rate together with party members
 - Match list with full scoreboard and round history per match
 - Filter by mode (Competitive, Unrated …) and number of matches
@@ -330,7 +330,7 @@ Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler, Ruhmeshalle)
 - Angriff und Verteidigung werden getrennt bewertet: Hinweise nennen die Seite und nutzen deren Zahlen. Neu: unnötige Vorstöße als Verteidiger (Tode vor dem Plant in der Hälfte der Angreifer, berechnet aus den Laufwegen auf der Map; nicht auf Fracture) und zu viel Risiko nach dem Plant im Angriff. Tode und Utility lassen sich nach Seite filtern.
 - Overrotating: Runden, in denen du zuerst am später gepflanzten Spot standest, beim Plant aber schon weg warst. Hinweise zu Vorstößen, Risiko nach dem Plant und Rotationen nennen die letzten Runden zum Nachschauen im Replay.
 - Alles steht auf einer Seite: oben die Aufgaben, dann die Hinweise je Agent, darunter deine Entwicklung.
-- **Ruhmeshalle:** deine besten Einzelwerte aus gewonnenen Matches (ab 13 Runden) – höchste K/D, meiste Kills, höchster ACS, ADR, HS-Quote und KAST, meiste First Kills, Assists, Multi-Kills und Aces, wenigste Tode – jeweils die Top 3 mit Datum, Map und Agent. „Mit Mates“ bezieht Freunde aus deiner Party mit ein. Der Rückblick zeigt, welche Plätze ein Match erreicht hat.
+- **Ruhmeshalle:** deine besten Einzelwerte aus vollen Matches, auch Niederlagen (ein Team hat 13 Runden geholt, Overtime inklusive) – höchste K/D, meiste Kills, höchster ACS, ADR, HS-Quote und KAST, meiste First Kills, Assists, Multi-Kills und Aces, wenigste Tode – jeweils die Top 3 mit Datum, Map und Agent. „Mit Mates“ bezieht Freunde aus deiner Party mit ein. Der Rückblick zeigt, welche Plätze ein Match erreicht hat.
 - Winrate zusammen mit Party-Mitgliedern
 - Match-Liste mit komplettem Scoreboard und Runden-Verlauf je Match
 - Filter nach Modus (Competitive, Unrated …) und Anzahl der Matches

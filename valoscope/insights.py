@@ -173,11 +173,13 @@ def fame_value(fmt, v):
 
 
 def fame_eligible(r) -> bool:
-    return bool(r.get("won")) and (r.get("rounds") or 0) >= FAME_MIN_ROUNDS
+    """Volle Matches, egal ob Sieg, Niederlage oder Unentschieden: Ein Team hat 13 Runden geholt (auch Overtime).
+    Gespielte Runden zählen zusätzlich, weil Riot dem Sieger nach einer Aufgabe die fehlenden Runden gutschreibt."""
+    return (r.get("rounds") or 0) >= FAME_MIN_ROUNDS and max(r.get("score_red") or 0, r.get("score_blue") or 0) >= FAME_MIN_ROUNDS
 
 
 def hall_of_fame(rows: list[dict], top: int = 3, lang: str = "de") -> list[dict]:
-    """rows: Spielerzeilen gewonnener Matches (mit start_ms, match_id). Ergebnis: je Kategorie die besten Einträge."""
+    """rows: Spielerzeilen voller Matches (mit start_ms, match_id, Ergebnis). Ergebnis: je Kategorie die besten Einträge."""
     out = []
     for key, label, fn, fmt, cond in FAME_CATS:
         cand = [r for r in rows if fame_eligible(r) and (cond is None or cond(r))]
@@ -189,10 +191,10 @@ def hall_of_fame(rows: list[dict], top: int = 3, lang: str = "de") -> list[dict]
 
 
 def fame_for_match(row: dict, history: list[dict], lang: str = "de") -> dict:
-    """Ruhmeswerte eines Matches im Vergleich zu allen eigenen gewonnenen Matches.
+    """Ruhmeswerte eines Matches im Vergleich zu allen eigenen vollen Matches.
     history: eigene Zeilen (alle Matches, auch dieses). Ergebnis: Platzierungen und neue Rekorde."""
     if not fame_eligible(row):
-        return {"counts": False, "reason": "lost" if not row.get("won") else "short"}
+        return {"counts": False}
     items = []
     for key, label, fn, fmt, cond in FAME_CATS:
         if cond is not None and not cond(row):

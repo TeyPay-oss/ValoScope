@@ -1421,7 +1421,7 @@ class Service:
             self.db.save_prediction(r["match_id"], self.client.puuid, now_ms(), "competitive", ally, f)
 
     def fame(self, queue: str = "all", scope: str = "me") -> dict:
-        """Ruhmeshalle: beste Einzelwerte aus gewonnenen Matches – nur du oder du mit deinen Party-Mates."""
+        """Ruhmeshalle: beste Einzelwerte aus vollen Matches – nur du oder du mit deinen Party-Mates."""
         from .insights import FAME_MIN_ROUNDS, hall_of_fame
         me = self.client.puuid
         if not me:
@@ -1429,8 +1429,8 @@ class Service:
         qf, qa = ("", []) if queue == "all" else (" AND m.queue = ?", [queue])
         cols = "o.*, m.start_ms, m.map_id, m.queue, m.score_red, m.score_blue"
         mine = self.db.q(f"SELECT {cols} FROM match_players o JOIN matches m USING(match_id)"
-                         f" WHERE o.puuid = ? AND o.won = 1 AND m.completed = 1 AND o.rounds >= ?{qf}",
-                         [me, FAME_MIN_ROUNDS] + qa)
+                         f" WHERE o.puuid = ? AND m.completed = 1 AND o.rounds >= ? AND MAX(m.score_red, m.score_blue) >= ?{qf}",
+                         [me, FAME_MIN_ROUNDS, FAME_MIN_ROUNDS] + qa)
         rows = list(mine)
         if scope == "mates":
             # nur Spieler aus deiner Party im selben Match (die zeigt dir auch das Spiel)
@@ -1438,8 +1438,8 @@ class Service:
                 f"SELECT {cols} FROM match_players mp JOIN match_players o ON o.match_id = mp.match_id"
                 f" AND o.team = mp.team AND o.party = mp.party AND o.puuid <> mp.puuid"
                 f" JOIN matches m ON m.match_id = mp.match_id"
-                f" WHERE mp.puuid = ? AND mp.party IS NOT NULL AND mp.party <> '' AND mp.won = 1"
-                f" AND m.completed = 1 AND o.rounds >= ?{qf}", [me, FAME_MIN_ROUNDS] + qa)
+                f" WHERE mp.puuid = ? AND mp.party IS NOT NULL AND mp.party <> ''"
+                f" AND m.completed = 1 AND o.rounds >= ? AND MAX(m.score_red, m.score_blue) >= ?{qf}", [me, FAME_MIN_ROUNDS, FAME_MIN_ROUNDS] + qa)
         if not rows:
             return {"empty": True, "scope": scope}
         public = self.db.public_names()
