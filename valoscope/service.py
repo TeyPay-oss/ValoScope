@@ -1470,15 +1470,21 @@ class Service:
     def _side_tip(self, match_id: str) -> str | None:
         """Rat fürs nächste Match, wenn mehrere Tode an unnötigen Vorstößen oder Peeks nach dem Plant lagen."""
         from .deaths import extract_events
-        from .sides import overpeek, pushed
+        from .sides import overpeek, pushed, rotations
         row = self.db.one("SELECT raw FROM matches WHERE match_id = ?", (match_id,))
         if not row or not row["raw"]:
             return None
-        ev = extract_events(json.loads(zlib.decompress(row["raw"])), self.client.puuid, self.map_lead)
+        md = json.loads(zlib.decompress(row["raw"]))
+        ev = extract_events(md, self.client.puuid, self.map_lead)
+        sites = self.content.map((md.get("matchInfo") or {}).get("mapId")).get("sites")
+        left = [r["round"] for r in rotations(md, self.client.puuid, sites, self.map_lead) if r["left"]]
         push, over = [d for d in ev["deaths"] if pushed(d)], [d for d in ev["deaths"] if overpeek(d)]
         if len(push) >= 2 and len(push) >= len(over) and sum(1 for k in ev["kills"] if pushed(k)) < len(push):
             return tr(self.lang, "{n}× bist du als Verteidiger vor dem Plant in der Hälfte der Angreifer gestorben. Lass sie "
                                  "nächstes Mal zu dir kommen, die Zeit läuft für dich.", n=len(push))
+        if len(left) >= 2:
+            return tr(self.lang, "{n}× warst du als Verteidiger schon weg rotiert, als an deinem Spot gepflanzt wurde (Runden "
+                                 "{r}). Warte, bis der Spike gesehen oder angesagt wurde.", n=len(left), r=", ".join(map(str, left)))
         if len(over) >= 2:
             return tr(self.lang, "{n}× bist du im Angriff nach dem Plant gestorben, ohne in Unterzahl zu sein. Bleib dann in "
                                  "Deckung und lass den Gegner zum Spike kommen.", n=len(over))

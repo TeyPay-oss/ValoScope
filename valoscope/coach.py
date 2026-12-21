@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from .analysis import parse_match
-from .sides import overpeek, pushed
+from .sides import overpeek, pushed, rotations
 from .deaths import extract_events
 from .i18n import nf, role_name, tr
 
@@ -90,6 +90,7 @@ def build(raws: list, me: str, agent_id: str, content, lang: str = "de", lead=No
     my_matches = []
     per_map = defaultdict(_empty)
     events = {"deaths": [], "kills": []}
+    rots = []
     played = defaultdict(int)
     for md in raws:
         parsed = parse_match(md)
@@ -106,6 +107,7 @@ def build(raws: list, me: str, agent_id: str, content, lang: str = "de", lead=No
                     ev = extract_events(md, me, lead)
                     events["deaths"] += ev["deaths"]
                     events["kills"] += ev["kills"]
+                    rots += rotations(md, me, content.map(m["map_id"]).get("sites"), lead)
                 else:
                     _add(other_agents, p, mdp.get(p["puuid"], {}), rounds)
             elif p["agent"] == agent_id:
@@ -129,6 +131,11 @@ def build(raws: list, me: str, agent_id: str, content, lang: str = "de", lead=No
 
     def add(kind, title, text, key=None, weight=1.0, side=""):
         insights.append({"kind": kind, "title": title, "text": text, "key": key, "weight": weight, "side": side})
+
+    def where(items):
+        """Die letzten Fälle zum Nachschauen im Replay (raws sind neu → alt sortiert)."""
+        return " " + T("Zum Nachschauen: {list}.", list=", ".join(
+            T("{map} Runde {r}", map=content.map(i["map_id"])["name"], r=i["round"]) for i in items[:3]))
 
     side_deaths = {s: [d for d in events["deaths"] if d["side"] == s] for s in ("attack", "defense")}
 
@@ -204,7 +211,7 @@ def build(raws: list, me: str, agent_id: str, content, lang: str = "de", lead=No
                  "Mitspieler vor.", n=len(push_d), d=nd, k=len(push_k))
         if ahead / len(push_d) >= 0.6:
             text += " " + T("{n}× wart ihr dabei nicht einmal in Unterzahl.", n=ahead)
-        add("weak", T("Unnötige Vorstöße als Verteidiger"), text, None, 1.9, "defense")
+        add("weak", T("Unnötige Vorstöße als Verteidiger"), text + where(push_d), None, 1.9, "defense")
     elif len(push_k) >= 5 and len(push_k) >= 1.5 * max(len(push_d), 1):
         add("strong", T("Deine Vorstöße als Verteidiger lohnen sich"),
             T("{k} Kills in der Hälfte der Angreifer stehen {n} Tode gegenüber. Wechsle die Stellen, damit es unberechenbar bleibt.",
@@ -214,8 +221,23 @@ def build(raws: list, me: str, agent_id: str, content, lang: str = "de", lead=No
     if na >= 6 and len(over) >= 3 and len(over) / na >= 0.15:
         add("weak", T("Nach dem Plant zu viel riskiert"),
             T("{n} deiner {d} Tode im Angriff passierten nach dem Plant, ohne Unterzahl und ohne Trade. Nach dem Plant läuft die Zeit "
-              "für euch: Bleib in Deckung, halte den Spike im Blick und zwing den Gegner zum Peek.", n=len(over), d=na),
+              "für euch: Bleib in Deckung, halte den Spike im Blick und zwing den Gegner zum Peek.", n=len(over), d=na) + where(over),
             None, 1.5, "attack")
+
+    # ---------------------------------------------------------- 2c) Overrotating
+    left = [r for r in rots if r["left"]]
+    if len(rots) >= 5 and len(left) >= 3 and len(left) / len(rots) >= 0.25:
+        text = T("In {n} von {d} Verteidigungsrunden, in denen du zuerst am später gepflanzten Spot standest, warst du beim Plant "
+                 "schon weg. {e}× war der Spot dann leer, gewonnen habt ihr {w} dieser Runden. Rotier erst, wenn der Spike "
+                 "gesehen oder klar angesagt wurde. Ein paar Schüsse oder Fähigkeiten am anderen Spot können ein Fake sein.",
+                 n=len(left), d=len(rots), e=sum(1 for r in left if r["empty"]), w=sum(1 for r in left if r["won"]))
+        if role == "sentinel":
+            text += " " + T("Als Wächter bist du meist der Letzte, der geht.")
+        add("weak", T("Du rotierst zu früh"), text + where(left), None, 1.7, "defense")
+    elif len(rots) >= 8 and len(left) / len(rots) <= 0.1:
+        add("strong", T("Du hältst deinen Spot"),
+            T("In {n} von {d} Runden warst du beim Plant noch an dem Spot, an dem du angefangen hast.", n=len(rots) - len(left), d=len(rots)),
+            None, 0.7, "defense")
 
     # ---------------------------------------------------------- 3) Utility
     if ref and m_me.get("util_pr") is not None and ref.get("util_pr"):

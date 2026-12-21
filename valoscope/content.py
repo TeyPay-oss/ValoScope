@@ -89,6 +89,13 @@ def _spawns(m: dict) -> dict | None:
     return out if len(out) == 2 else None
 
 
+def _sites(m: dict) -> dict:
+    """Mitte der Spots: {"A": (x, y), ...}. Der Bereich heißt überall "Site", nur auf Russisch anders."""
+    return {c["superRegion"][-1]: (round(c["location"]["x"]), round(c["location"]["y"])) for c in m.get("callouts") or []
+            if (c.get("regionName") or "").lower() in ("site", "точка") and (c.get("superRegion") or "")[-3:] in ("::A", "::B", "::C")
+            and c.get("location")}
+
+
 class Content:
     def __init__(self, cache_dir: str, log=print):
         self.log = log
@@ -143,7 +150,7 @@ class Content:
                 "name": m["displayName"], "splash": self.img(m.get("splash")), "icon": self.img(m.get("listViewIcon")),
                 # Minimap + Umrechnung Spielkoordinaten -> Bild (für die Todes-Karte)
                 "minimap": self.img(m.get("displayIcon")),
-                "minimap_url": m.get("displayIcon"), "spawns": _spawns(m),
+                "minimap_url": m.get("displayIcon"), "spawns": _spawns(m), "sites": _sites(m),
                 "xm": m.get("xMultiplier"), "ym": m.get("yMultiplier"),
                 "xa": m.get("xScalarToAdd"), "ya": m.get("yScalarToAdd"),
             }

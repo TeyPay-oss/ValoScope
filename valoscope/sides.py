@@ -7,6 +7,7 @@ Verteidiger vor dem Plant deutlich jenseits davon stirbt, ist vorgestoßen.
 from __future__ import annotations
 
 import hashlib
+import math
 import os
 import struct
 import threading
@@ -90,3 +91,58 @@ def pushed(ev: dict) -> bool:
 def overpeek(ev: dict) -> bool:
     """Als Angreifer nach dem Plant ohne Not gestorben: nicht in Unterzahl und nicht getradet."""
     return ev["side"] == "attack" and bool(ev.get("planted")) and ev.get("own", 0) >= ev.get("foe", 9) and not ev.get("traded")
+
+
+# ---------------------------------------------------------------- Overrotating
+def rotations(md: dict, me: str, sites: dict, lead=None) -> list[dict]:
+    """Verteidigungsrunden, in denen du zuerst an dem Spot standest, an dem später gepflanzt wurde.
+
+    Riot speichert Positionen nur bei Kills und beim Plant. Verglichen wird deine erste bekannte Position der Runde mit
+    der beim Plant (oder deinem Tod davor). "left": Du warst deutlich weiter weg und nicht bloß nach vorn gestoßen."""
+    from .deaths import attacking_team
+    players = {p["subject"]: p.get("teamId") for p in md.get("players", [])}
+    if me not in players or len(sites or {}) < 2:
+        return []
+    map_id = (md.get("matchInfo") or {}).get("mapId", "")
+    out = []
+    for i, rnd in enumerate(md.get("roundResults") or []):
+        n, plant = rnd.get("roundNum", i), rnd.get("plantRoundTime")
+        if not plant or attacking_team(n) == players[me]:
+            continue
+        ploc = rnd.get("plantLocation") or {}
+        here = (ploc["x"], ploc["y"]) if ploc.get("x") is not None else sites.get(rnd.get("plantSite") or "")
+        if not here:
+            continue
+        name = min(sites, key=lambda s: math.dist(sites[s], here))
+        spot = sites[name]
+        kills = sorted((k for ps in rnd.get("playerStats") or [] for k in ps.get("kills") or []
+                        if k.get("roundTime", 0) <= plant), key=lambda k: k.get("roundTime", 0))
+        seen, snap = [], []
+        for k in kills:
+            locs = {p["subject"]: (p["location"]["x"], p["location"]["y"]) for p in k.get("playerLocations") or [] if p.get("location")}
+            if k.get("victim") == me and k.get("victimLocation"):
+                locs[me] = (k["victimLocation"]["x"], k["victimLocation"]["y"])
+            if me in locs:
+                seen.append(locs[me])
+            snap = locs
+            if k.get("victim") == me:
+                break
+        dead = any(k.get("victim") == me for k in kills)
+        at_plant = {p["subject"]: (p["location"]["x"], p["location"]["y"])
+                    for p in rnd.get("plantPlayerLocations") or [] if p.get("location")}
+        if me in at_plant:
+            seen.append(at_plant[me])
+        if len(seen) < 2:
+            continue
+        first, last = seen[0], seen[-1]
+        others = min(math.dist(first, c) for s, c in sites.items() if s != name)
+        d0, d1 = math.dist(first, spot) / 100, math.dist(last, spot) / 100
+        if d0 > 40 or d0 * 100 > 0.7 * others:
+            continue            # stand nicht eindeutig an diesem Spot
+        ahead = lead(map_id, *last) if lead else None
+        left = d1 - d0 >= 20 and d1 >= 30 and not (ahead is not None and ahead > PUSH_M)
+        pos = at_plant or ({} if dead else snap)
+        mates = sum(1 for s, p in pos.items() if s != me and players.get(s) == players[me] and math.dist(p, spot) <= 3500)
+        out.append({"round": n + 1, "map_id": map_id, "site": name, "left": left, "empty": bool(pos) and mates == 0,
+                    "won": rnd.get("winningTeam") == players[me]})
+    return out
