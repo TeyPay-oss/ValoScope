@@ -184,6 +184,7 @@ const GLOSSARY = {
   "First Deaths": "Runden, in denen du als Erster gestorben bist.",
   "3K+": "Runden mit drei oder mehr Kills.",
   "Multi-Kills": "Runden mit drei oder mehr Kills.",
+  "Clutches": "Runden, in denen du als Letzter deines Teams übrig warst: gewonnen / erreicht.",
   "Aces": "Runden, in denen du alle fünf Gegner getötet hast.",
   "RR": "Rank Rating: Punkte innerhalb deines Rangs. Bei 100 RR steigst du auf.",
   "WR": "Winrate: Anteil gewonnener Matches.",
@@ -707,7 +708,7 @@ function recapView(rc) {
       <div><div class="kicker">${t("Rückblick")}, ${esc(timeAgo(m.start_ms))}</div>
         <div class="recap-result ${m.draw ? "" : m.won ? "res-w" : "res-l"}">${res} <span class="num">${esc(m.score)}</span> ${rr}</div>
         <div class="meta"><span>${agentIcon(m.agent, "sm")} <b>${esc(m.agent.name)}</b></span><span>${t("Map")} <b>${esc(m.map)}</b></span><span>${t("Modus")} <b>${esc(m.queue)}</b></span>
-          <span><b class="num">${m.kills}/${m.deaths}/${m.assists}</b></span>${rc.place ? `<span>${t("Platz {p} von {n} nach ACS", { p: rc.place, n: rc.lobby_size })}</span>` : ""}${pred}</div></div>
+          <span><b class="num">${m.kills}/${m.deaths}/${m.assists}</b></span>${rc.place ? `<span>${t("Platz {p} von {n} nach ACS", { p: rc.place, n: rc.lobby_size })}</span>` : ""}${rc.clutches && rc.clutches.n ? `<span>${t("Clutches")} <b class="num">${rc.clutches.won}/${rc.clutches.n}</b></span>` : ""}${pred}</div></div>
       ${rank}
     </div>
     <div class="grid ${tasks ? "g3e" : "g2"} recap-grid">
@@ -869,6 +870,7 @@ async function renderOverview() {
       </div>
     </div>
     <div class="stat-line" data-a><span>ADR <b>${fmt(s.adr, 0)}</b></span><span>KAST <b>${s.kast_pct}%</b></span><span>${t("First Kills")} <b>${s.fk}</b></span><span>${t("First Deaths")} <b>${s.fd}</b></span><span>${t("Multi-Kills")} <b>${s.multi3}</b></span>${s.aces ? `<span>${t("Aces")} <b>${s.aces}</b></span>` : ""}</div>
+    ${clutchCard(d.clutches)}
     <div class="card" data-a>${cardHead(t("RR-Verlauf"), t("Competitive, jeder Punkt ist ein Match"), seg("rr-seg", [["act", t("Aktueller Act")], ["all", t("Alle")]], S.rrScope))}<div class="rr-sum" id="rrsum"></div><div class="chart-wrap" id="rrchart"></div></div>
     <div class="card mt" data-a>${cardHead(t("Aufschlüsselung"), "", seg("bd-seg", [["map", t("Maps")], ["agent", t("Agenten")]], S.breakdown) + legend(t("dein Schnitt")))}
       <table class="data"><thead><tr><th>${S.breakdown === "map" ? t("Map") : t("Agent")}</th><th class="r">${t("Spiele")}</th><th style="width:22%">${t("Winrate")}</th><th class="r">K/D</th><th class="r">ACS</th><th class="r">ADR</th><th class="r">HS%</th><th class="r">KAST</th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -876,8 +878,22 @@ async function renderOverview() {
   $$("#rr-seg button", v).forEach((b) => b.addEventListener("click", () => {
     S.rrScope = b.dataset.v; $$("#rr-seg button", v).forEach((x) => x.classList.toggle("active", x === b)); drawRRScoped(d);
   }));
+  $$("[data-clutch]", v).forEach((b) => b.addEventListener("click", () => showMatch(b.dataset.clutch)));
   drawRRScoped(d);
   finishRender();
+}
+function clutchCard(c) {
+  if (!c || !c.matches) return "";
+  const hint = t("Du warst als Letzter deines Teams übrig, gezählt nach lebenden Gegnern");
+  if (!c.n) return `<div class="card clutch" data-a>${cardHead(t("Clutches"), hint)}<div class="muted">${t("In diesen Matches gab es noch keine Clutch-Situation.")}</div></div>`;
+  const cell = (b) => `<div class="cl-cell ${b.n ? "" : "none"}"><div class="cl-vs num">1v${b.vs}</div>
+      <div class="cl-val num"><b>${b.won}</b> / ${b.n}</div><div class="cl-bar"><div class="grow" style="width:${b.n ? (100 * b.won) / b.n : 0}%"></div></div>
+      <div class="sub num">${b.n ? Math.round((100 * b.won) / b.n) + "%" : "–"}</div></div>`;
+  return `<div class="card clutch" data-a>${cardHead(t("Clutches"), hint)}
+    <div class="cl-row"><div class="cl-total"><div class="cl-big num">${c.won} <span class="faint">/ ${c.n}</span></div>
+      <div>${t("{p} % gewonnen", { p: c.rate })}</div><div class="faint">${t("{n} erreicht in {m} Matches", { n: c.n, m: c.matches })}</div></div>
+      ${c.by.map(cell).join("")}</div>
+    ${c.recent.length ? `<div class="cl-recent"><span class="faint">${t("Zuletzt gewonnen:")}</span>${c.recent.map((x) => `<button class="link-btn" data-clutch="${esc(x.match_id)}">1v${x.vs}, ${esc(x.map)}, ${t("Runde {n}", { n: x.round })}</button>`).join("")}</div>` : ""}</div>`;
 }
 function statRow(label, m, s) {
   const few = m.matches < 3;
@@ -1001,7 +1017,7 @@ async function showMatch(id) {
   const rounds = d.rounds.map((r, i) => (i === 12 ? `<span class="half"></span>` : "") + `<span class="${r.win ? "w" : "l"}" title="${t("Runde {n}", { n: r.n })}: ${esc(r.how)}">${r.n}</span>`).join("");
   const o = { label: t("Ø Lobby") };
   const table = (side, title) => `<div class="team-title ${side}"><span class="name">${title}</span></div>
-    <table class="data fixed"><colgroup><col style="width:24%"><col style="width:16%"><col span="9"></colgroup><thead><tr><th>${t("Spieler")}</th><th>${t("Rang")}</th><th class="r">ACS</th><th class="r">K/D/A</th><th class="r">K/D</th><th class="r">ADR</th><th class="r">HS%</th><th class="r">KAST</th><th class="r">FK</th><th class="r">FD</th><th class="r">3K+</th></tr></thead><tbody>
+    <table class="data fixed"><colgroup><col style="width:24%"><col style="width:16%"><col span="10"></colgroup><thead><tr><th>${t("Spieler")}</th><th>${t("Rang")}</th><th class="r">ACS</th><th class="r">K/D/A</th><th class="r">K/D</th><th class="r">ADR</th><th class="r">HS%</th><th class="r">KAST</th><th class="r">FK</th><th class="r">FD</th><th class="r">3K+</th><th class="r">${t("Clutches")}</th></tr></thead><tbody>
     ${d.players.filter((p) => p.side === side).map((p) => `<tr class="${p.me ? "me" : ""}"><td><div class="agent">${agentIcon(p.agent, "sm")}<span>${p.name ? `<b>${esc(p.name.split("#")[0])}</b>` : `<span class="hidden-name">${esc(p.agent.name)}</span>`}${p.party ? ` <span class="chip">${t("Party")}</span>` : ""}</span></div></td>
       <td>${rankBadge(p.tier)}</td>
       <td class="r num">${cv(p.acs, lobby.acs, `<b>${p.acs}</b>`, { ...o, scale: 0.35, digits: 0 })}</td>
@@ -1012,11 +1028,13 @@ async function showMatch(id) {
       <td class="r num">${cv(p.kast_pct, lobby.kast, p.kast_pct + "%", { ...o, abs: true, scale: 12, digits: 0 })}</td>
       <td class="r num">${cv(p.fk, lobby.fk, p.fk, { ...o, abs: true, scale: 3 })}</td>
       <td class="r num">${cv(p.fd, lobby.fd, p.fd, { ...o, abs: true, scale: 3, lower: true })}</td>
-      <td class="r num">${p.multi3}</td></tr>`).join("")}</tbody></table>`;
+      <td class="r num">${p.multi3}</td><td class="r num">${p.clutch_n ? `${p.clutch_won}/${p.clutch_n}` : `<span class="faint">–</span>`}</td></tr>`).join("")}</tbody></table>`;
+  const cl = (d.clutches || []).map((c) => `<span class="cl-chip ${c.won ? "w" : "l"}">${t("Runde {n}", { n: c.round })}: <b>1v${c.vs}</b> ${c.won ? t("gewonnen") : t("verloren")}</span>`).join("");
   openModal(`<button class="btn modal-action" onclick="openDeathsFor('${esc(id)}')">${t("Wie bin ich gestorben?")}</button>
     <h2>${esc(m.map.name)} <span class="${mine > theirs ? "res-w" : mine < theirs ? "res-l" : ""}">${mine}:${theirs}</span></h2>
     <div class="muted">${esc(m.queue_name)}, ${dateTime(m.start_ms)}, ${t("{n} Minuten", { n: Math.round(m.length_ms / 60000) })}</div>
     <div class="rounds">${rounds}</div>
+    ${cl ? `<div class="cl-chips"><b>${t("Deine Clutches")}</b>${cl}</div>` : ""}
     ${table("ally", t("Dein Team"))}${table("enemy", t("Gegner"))}
     <div class="foot" style="margin-top:16px"><span>${t("Namen siehst du nur für dich, deine Party und Spieler, die ValoScope live ohne Streamer-Modus gesehen hat.")}</span>${legend(t("der Lobby-Schnitt"))}</div>`);
 }

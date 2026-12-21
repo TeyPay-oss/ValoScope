@@ -228,6 +228,10 @@ class Service:
     def _new_data(self) -> None:
         """Neue Matches oder RR: Aufgaben abrechnen, dann der Oberfläche Bescheid geben."""
         try:
+            self._fill_clutches(5)      # ältere Matches holt der Hintergrund-Thread nach
+        except Exception:
+            self.log("Fehler bei den Clutches:\n" + traceback.format_exc())
+        try:
             self.update_tasks()
         except Exception:
             self.log("Fehler bei den Aufgaben:\n" + traceback.format_exc())
@@ -241,6 +245,8 @@ class Service:
             try:
                 if self.client.puuid:
                     self._start_util_worker(fresh=True)
+                    if self.state != "INGAME" and self._fill_clutches():
+                        self.data_version += 1
                     version = (self.data_version, self.util_version, self.lang)
                     if version != warmed and self.state != "INGAME" and not self.sync_info["running"]:
                         self._warm()
@@ -250,6 +256,27 @@ class Service:
             for _ in range(8):      # alle 8 s nach neuen Replays sehen, auf neue Matches sofort reagieren
                 if self._stop.wait(1) or (warmed and warmed[0] != self.data_version):
                     break
+
+    def _fill_clutches(self, limit: int = -1) -> int:
+        """Clutches für eigene Matches berechnen, bei denen sie noch fehlen (neueste zuerst)."""
+        from .clutch import VERSION, clutches
+        me, n = self.client.puuid, 0
+        todo = self.db.q("SELECT m.match_id FROM match_players mp JOIN matches m USING(match_id) LEFT JOIN clutches c"
+                         " ON c.match_id = mp.match_id AND c.puuid = mp.puuid WHERE mp.puuid = ? AND m.raw IS NOT NULL"
+                         " AND (c.version IS NULL OR c.version <> ?) ORDER BY m.start_ms DESC LIMIT ?", (me, VERSION, limit))
+        for r in todo:
+            if limit < 0 and self.state == "INGAME" and not self.demo:
+                break
+            md = self._get_match(r["match_id"])
+            try:
+                found = clutches(md)
+            except Exception:
+                self.log(f"Clutches fehlgeschlagen: {r['match_id']}\n" + traceback.format_exc())
+                found = {}
+            subs = {p["subject"] for p in md.get("players", [])} | {me}
+            self.db.save_clutches(r["match_id"], VERSION, {s: found.get(s, []) for s in subs})
+            n += 1
+        return n
 
     def _warm(self) -> None:
         t0 = time.time()
@@ -820,8 +847,15 @@ class Service:
             s["replay"] = r["match_id"] in replays
             recent.append(s)
 
+        from .clutch import summary as clutch_summary
+        found = {c["match_id"]: json.loads(c["data"]) for c in
+                 self.db.q("SELECT match_id, data FROM clutches WHERE puuid = ?", (me,))}
+        clutch = clutch_summary([{"match_id": r["match_id"], "map": self.content.map(r["map_id"])["name"],
+                                  "start_ms": r["start_ms"], "list": found[r["match_id"]]} for r in rows if r["match_id"] in found])
+
         return {
             "empty": False,
+            "clutches": clutch,
             "queues": self._queues(me),
             "summary": summarize(rows),
             "last10": summarize(rows[:10]) if len(rows) > 10 else None,
@@ -1366,6 +1400,11 @@ class Service:
                                 kills=p["kills"], deaths=p["deaths"], assists=p["assists"],
                                 fk=p["fk"], fd=p["fd"], multi3=p["multi3"],
                                 party=bool(my_party and p["party"] == my_party and p["puuid"] != me)))
+        from .clutch import clutches
+        found = clutches(md)
+        for p in players:
+            c = found.get(p["puuid"], [])
+            p["clutch_n"], p["clutch_won"] = len(c), sum(1 for x in c if x["won"])
         players.sort(key=lambda p: (p["side"] != "ally", -p["acs"]))
         rounds = [{"n": r.get("roundNum", i) + 1, "win": r.get("winningTeam") == my_team,
                    "how": r.get("roundResultCode") or r.get("roundResult", "")}
@@ -1373,7 +1412,7 @@ class Service:
         m = parsed["match"]
         return {"match": dict(m, map=self.content.map(m["map_id"]),
                               queue_name=self.qn(m["queue"]), my_team=my_team),
-                "players": players, "rounds": rounds}
+                "players": players, "rounds": rounds, "clutches": found.get(me, [])}
 
     # ================================================================ Auswertungen
     def _shared_history(self, puuid: str, exclude_match: str = "") -> dict | None:
@@ -1427,7 +1466,8 @@ class Service:
         if not me:
             return {"empty": True}
         qf, qa = ("", []) if queue == "all" else (" AND m.queue = ?", [queue])
-        cols = "o.*, m.start_ms, m.map_id, m.queue, m.score_red, m.score_blue"
+        cols = ("o.*, m.start_ms, m.map_id, m.queue, m.score_red, m.score_blue,"
+                " (SELECT c.won FROM clutches c WHERE c.match_id = o.match_id AND c.puuid = o.puuid) AS clutch_won")
         mine = self.db.q(f"SELECT {cols} FROM match_players o JOIN matches m USING(match_id)"
                          f" WHERE o.puuid = ? AND m.completed = 1 AND o.rounds >= ? AND MAX(m.score_red, m.score_blue) >= ?{qf}",
                          [me, FAME_MIN_ROUNDS, FAME_MIN_ROUNDS] + qa)
@@ -1671,7 +1711,8 @@ class Service:
     def recap(self, match_id: str = "") -> dict:
         from .insights import recap
         me = self.client.puuid
-        cols = "mp.*, m.map_id, m.queue, m.start_ms, m.score_red, m.score_blue, m.length_ms"
+        cols = ("mp.*, m.map_id, m.queue, m.start_ms, m.score_red, m.score_blue, m.length_ms,"
+                " (SELECT c.won FROM clutches c WHERE c.match_id = mp.match_id AND c.puuid = mp.puuid) AS clutch_won")
         if match_id:
             row = self.db.one(f"SELECT {cols} FROM match_players mp JOIN matches m USING(match_id)"
                               " WHERE mp.puuid = ? AND mp.match_id = ?", (me, match_id))
@@ -1685,7 +1726,10 @@ class Service:
                             " ORDER BY m.start_ms DESC LIMIT 20", (me, row["queue"], row["start_ms"]))
         lobby = self.db.q("SELECT puuid, team, score, rounds FROM match_players WHERE match_id = ?",
                           (row["match_id"],))
-        out = recap(row, history, lobby, self.lang)
+        cl = self.db.one("SELECT data FROM clutches WHERE match_id = ? AND puuid = ?", (row["match_id"], me))
+        cl = json.loads(cl["data"]) if cl else []
+        out = recap(row, history, lobby, self.lang, cl)
+        out["clutches"] = {"n": len(cl), "won": sum(1 for c in cl if c["won"])}
         rr = self.db.one("SELECT * FROM rr_updates WHERE match_id = ? AND puuid = ?", (row["match_id"], me))
         pred = self.db.one("SELECT ally FROM predictions WHERE match_id = ? AND puuid = ?", (row["match_id"], me))
         summary = self._match_summary(row, rr=rr["rr_earned"] if rr else None)

@@ -69,7 +69,7 @@ def _avg(rows: list[dict]) -> dict | None:
     return d
 
 
-def recap(row: dict, history: list[dict], lobby: list[dict], lang: str = "de") -> dict:
+def recap(row: dict, history: list[dict], lobby: list[dict], lang: str = "de", clutches=()) -> dict:
     """row: meine Zeile im Match (match_players + matches), history: frühere eigene Zeilen
     (gleicher Modus, neueste zuerst), lobby: alle Spielerzeilen dieses Matches."""
     T = lambda k, **kw: tr(lang, k, **kw)  # noqa: E731
@@ -88,6 +88,11 @@ def recap(row: dict, history: list[dict], lobby: list[dict], lang: str = "de") -
         highlights.append(T("Team-MVP: höchster ACS in deinem Team"))
     if row["aces"]:
         highlights.append(T("{n}× Ace", n=row["aces"]))
+    won = [c for c in clutches if c["won"]]
+    if won:
+        best = max(won, key=lambda c: c["vs"])
+        highlights.append(T("Clutch gewonnen: 1v{v} in Runde {r}", v=best["vs"], r=best["round"]) if len(won) == 1 else
+                          T("{n} Clutches gewonnen, der größte 1v{v} in Runde {r}", n=len(won), v=best["vs"], r=best["round"]))
     if row["multi3"] >= 2:
         highlights.append(T("{n} Runden mit 3+ Kills", n=row["multi3"]))
     if row["fk"] >= 4 and row["fk"] > row["fd"]:
@@ -157,6 +162,7 @@ FAME_CATS = [
     ("assists", "Meiste Assists", lambda r: r["assists"], "int", None),
     ("multi", "Meiste Multi-Kills", lambda r: r["multi3"] or 0, "int", lambda r: (r["multi3"] or 0) > 0),
     ("aces", "Meiste Aces", lambda r: r["aces"] or 0, "int", lambda r: (r["aces"] or 0) > 0),
+    ("clutch", "Meiste gewonnene Clutches", lambda r: r.get("clutch_won") or 0, "int", lambda r: (r.get("clutch_won") or 0) > 0),
     ("deaths", "Wenigste Tode", lambda r: -r["deaths"], "neg", None),
 ]
 FAME_MIN_ROUNDS = 13

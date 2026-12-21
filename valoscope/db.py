@@ -33,6 +33,11 @@ CREATE TABLE IF NOT EXISTS public_players (
 CREATE TABLE IF NOT EXISTS replay_util (
     match_id TEXT PRIMARY KEY, version INTEGER, path TEXT, mtime REAL, data BLOB
 );
+-- Clutches je Spieler und Match (nur eigene Matches), aus den Rohdaten berechnet
+CREATE TABLE IF NOT EXISTS clutches (
+    match_id TEXT, puuid TEXT, version INTEGER, reached INTEGER, won INTEGER, data TEXT,
+    PRIMARY KEY (match_id, puuid)
+);
 -- Siegchance, wie sie im Live-Match angezeigt wurde (für die Auswertung, ob sie stimmt)
 CREATE TABLE IF NOT EXISTS predictions (
     match_id TEXT PRIMARY KEY, puuid TEXT, created_ms INTEGER, queue TEXT, ally INTEGER, factors TEXT
@@ -162,6 +167,12 @@ class DB:
             self.conn.execute("INSERT OR REPLACE INTO replay_util VALUES (?,?,?,?,?)",
                               (match_id, version, path, mtime, blob))
             self.conn.commit()
+
+    def save_clutches(self, match_id: str, version: int, players: dict[str, list]) -> None:
+        with self.lock, self.conn:
+            self.conn.executemany("INSERT OR REPLACE INTO clutches VALUES (?,?,?,?,?,?)",
+                                  [(match_id, p, version, len(c), sum(1 for x in c if x["won"]), json.dumps(c))
+                                   for p, c in players.items()])
 
     def _exec(self, sql: str, args=()) -> None:
         with self.lock, self.conn:

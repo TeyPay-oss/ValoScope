@@ -423,6 +423,9 @@ TR: dict[str, dict[str, str]] = {
     'Zum Nachschauen: {list}.': {'en': 'To review: {list}.', 'fr': 'À revoir : {list}.', 'ru': 'Для просмотра: {list}.'},
     '{map} Runde {r}': {'en': '{map} round {r}', 'fr': '{map} round {r}', 'ru': '{map}, раунд {r}'},
     '{n}× warst du als Verteidiger schon weg rotiert, als an deinem Spot gepflanzt wurde (Runden {r}). Warte, bis der Spike gesehen oder angesagt wurde.': {'en': 'As a defender you had already rotated away {n}× when your site was planted (rounds {r}). Wait until the spike has been seen or called.', 'fr': 'En défense, tu avais déjà quitté ton site {n}× au moment de la pose (rounds {r}). Attends que le spike ait été vu ou annoncé.', 'ru': 'В защите ты {n}× уже ушёл, когда на твоей точке ставили спайк (раунды {r}). Дождись, пока спайк увидят или назовут.'},
+    'Clutch gewonnen: 1v{v} in Runde {r}': {'en': 'Clutch won: 1v{v} in round {r}', 'fr': 'Clutch gagné : 1v{v} au round {r}', 'ru': 'Клатч выигран: 1v{v} в раунде {r}'},
+    '{n} Clutches gewonnen, der größte 1v{v} in Runde {r}': {'en': '{n} clutches won, the biggest a 1v{v} in round {r}', 'fr': '{n} clutchs gagnés, le plus gros en 1v{v} au round {r}', 'ru': 'Выиграно клатчей: {n}, самый крупный 1v{v} в раунде {r}'},
+    'Meiste gewonnene Clutches': {'en': 'Most clutches won', 'fr': 'Plus de clutchs gagnés', 'ru': 'Больше всего выигранных клатчей'},
     'Momentum': {'en': 'Momentum', 'fr': 'Dynamique', 'ru': 'Моментум'},
     'Ein starker Entry-Spieler im Team: direkt hinterher und traden.': {'en': 'A strong entry player on your team: follow right behind and trade.', 'fr': 'Un entry fragger fort dans l\'équipe : suis-le de près et trade.', 'ru': 'В команде сильный энтри: идите сразу за ним и трейдите.'},
 }

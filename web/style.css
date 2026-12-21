@@ -883,3 +883,20 @@ svg.umap .ghost line { stroke: var(--better); stroke-width: .35; }
 .match-pick { flex-wrap: wrap; }
 .dmap circle.push { stroke: #fff; stroke-width: .5; }
 .legend i.ring.push { border-color: #fff; }
+
+/* Clutches */
+.clutch { margin-bottom: 14px; }
+.cl-row { display: grid; grid-template-columns: 1.4fr repeat(5, 1fr); gap: 22px; align-items: end; }
+.cl-total { font-size: 14px; }
+.cl-big { font-family: var(--display); font-weight: 600; font-size: 34px; line-height: 1.1; }
+.cl-vs { font-weight: 600; color: var(--text-secondary); }
+.cl-val { font-size: 18px; margin: 2px 0 6px; }
+.cl-bar { height: 6px; border-radius: 3px; background: var(--slate-3); overflow: hidden; }
+.cl-bar div { height: 100%; background: var(--win); }
+.cl-cell .sub { margin-top: 4px; }
+.cl-cell.none { opacity: .45; }
+.cl-recent { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 16px; font-size: 14px; align-items: baseline; }
+.cl-chips { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; margin: 10px 0 4px; font-size: 14px; }
+.cl-chip { padding: 2px 9px; border-radius: 6px; background: var(--slate-2); }
+.cl-chip.w b { color: var(--win); }
+.cl-chip.l b { color: var(--loss); }
