@@ -105,7 +105,7 @@ Layout: **Live** · **Stats** (Overview, Matches, Teammates, Hall of Fame) · **
 - Overrotating: rounds in which you started at the site that was planted later, but had already left. Tips on pushes, post-plant risk and rotations name the latest rounds so you can check them in the replay.
 - All of this is on one page: tasks on top, then tips per agent, then your progress charts.
 - **Clutches:** rounds in which you were the last one alive on your team, reached and won, split by 1v1 to 1v5. Match details show them for every player, the recap names clutches you won. Won means your team took the round, also by defuse, spike or time.
-- **Hall of Fame:** your best single-match values from full matches, won or lost (one team reached 13 rounds, overtime included) – highest K/D, most kills, highest ACS, ADR, headshot rate and KAST, most first kills, assists, multi-kills and aces, fewest deaths – top 3 each with date, map and agent. "With mates" includes friends from your party. The recap shows which Hall of Fame places a match reached.
+- **Hall of Fame:** your best single-match values from full matches, won or lost (one team reached 13 rounds, overtime included) – highest K/D, most kills, highest ACS, ADR, headshot rate and KAST, most first kills, assists, multi-kills and aces, fewest deaths – top 3 each with date, map and agent. "With mates" includes friends from your party, each account takes one place per category at most. The recap shows which Hall of Fame places a match reached.
 - Win rate together with party members
 - Match list with full scoreboard and round history per match
 - Filter by mode (Competitive, Unrated …) and number of matches
@@ -332,7 +332,7 @@ Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler, Ruhmeshalle)
 - Overrotating: Runden, in denen du zuerst am später gepflanzten Spot standest, beim Plant aber schon weg warst. Hinweise zu Vorstößen, Risiko nach dem Plant und Rotationen nennen die letzten Runden zum Nachschauen im Replay.
 - Alles steht auf einer Seite: oben die Aufgaben, dann die Hinweise je Agent, darunter deine Entwicklung.
 - **Clutches:** Runden, in denen du als Letzter deines Teams übrig warst, erreicht und gewonnen, aufgeteilt nach 1v1 bis 1v5. Die Match-Details zeigen sie für alle Spieler, der Rückblick nennt gewonnene Clutches. Gewonnen heißt: Dein Team hat die Runde geholt, auch durch Defuse, Spike oder Zeit.
-- **Ruhmeshalle:** deine besten Einzelwerte aus vollen Matches, auch Niederlagen (ein Team hat 13 Runden geholt, Overtime inklusive) – höchste K/D, meiste Kills, höchster ACS, ADR, HS-Quote und KAST, meiste First Kills, Assists, Multi-Kills und Aces, wenigste Tode – jeweils die Top 3 mit Datum, Map und Agent. „Mit Mates“ bezieht Freunde aus deiner Party mit ein. Der Rückblick zeigt, welche Plätze ein Match erreicht hat.
+- **Ruhmeshalle:** deine besten Einzelwerte aus vollen Matches, auch Niederlagen (ein Team hat 13 Runden geholt, Overtime inklusive) – höchste K/D, meiste Kills, höchster ACS, ADR, HS-Quote und KAST, meiste First Kills, Assists, Multi-Kills und Aces, wenigste Tode – jeweils die Top 3 mit Datum, Map und Agent. „Mit Mates“ bezieht Freunde aus deiner Party mit ein, jeder Account belegt je Kategorie höchstens einen Platz. Der Rückblick zeigt, welche Plätze ein Match erreicht hat.
 - Winrate zusammen mit Party-Mitgliedern
 - Match-Liste mit komplettem Scoreboard und Runden-Verlauf je Match
 - Filter nach Modus (Competitive, Unrated …) und Anzahl der Matches

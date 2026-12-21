@@ -184,13 +184,19 @@ def fame_eligible(r) -> bool:
     return (r.get("rounds") or 0) >= FAME_MIN_ROUNDS and max(r.get("score_red") or 0, r.get("score_blue") or 0) >= FAME_MIN_ROUNDS
 
 
-def hall_of_fame(rows: list[dict], top: int = 3, lang: str = "de") -> list[dict]:
-    """rows: Spielerzeilen voller Matches (mit start_ms, match_id, Ergebnis). Ergebnis: je Kategorie die besten Einträge."""
+def hall_of_fame(rows: list[dict], top: int = 3, lang: str = "de", unique: bool = False) -> list[dict]:
+    """rows: Spielerzeilen voller Matches (mit start_ms, match_id, Ergebnis). Ergebnis: je Kategorie die besten Einträge.
+    unique: jeder Account belegt je Kategorie höchstens einen Platz, mit seinem besten Wert."""
     out = []
     for key, label, fn, fmt, cond in FAME_CATS:
         cand = [r for r in rows if fame_eligible(r) and (cond is None or cond(r))]
         # beim Gleichstand zählt das frühere Match (wer den Rekord zuerst aufgestellt hat)
         cand.sort(key=lambda r: (-fn(r), r["start_ms"]))
+        if unique:
+            best = {}
+            for r in cand:
+                best.setdefault(r["puuid"], r)
+            cand = list(best.values())
         out.append({"key": key, "label": tr(lang, label),
                     "entries": [dict(r, value=fame_value(fmt, fn(r)), raw=round(fn(r), 3)) for r in cand[:top]]})
     return out
