@@ -1,16 +1,13 @@
-## ValoScope 0.5.3
+## ValoScope 0.5.4
 
-### New
-- **Clutches**: rounds in which you were the last one alive on your team, reached and won.
-  - Statistics → Overview: total, win rate and a split from 1v1 to 1v5, plus the clutches you won most recently.
-  - Match details: a column for all ten players and your own clutches with round and result.
-  - Recap: names the clutches you won. Hall of Fame: new category "Most clutches won".
-
-A clutch counts as won if your team took the round, also by defuse, spike or time. Kills after the end of a round, surrendered rounds and modes with respawns don't count. If a teammate disconnected, a clutch can be missing. Matches you already have are calculated in the background after the update.
+### Changed (Hall of Fame)
+- **With mates**: each account takes one place per category at most, with its best value. Places 2 and 3 go to the next best players.
+- **You**: only your best value per category is shown.
+- **Ties**: for kills, first kills, assists, multi-kills, aces and clutches, the match with fewer rounds now wins, because it is harder. For fewest deaths it is the match with more rounds. If the rounds are equal too, the older match stays ahead.
+- **Recap**: reaching your record again in fewer rounds counts as a new record.
 
 ### Deutsch
-- **Clutches**: Runden, in denen du als Letzter deines Teams übrig warst, erreicht und gewonnen.
-- **Statistik → Übersicht**: Gesamtzahl, Quote und Aufteilung von 1v1 bis 1v5, dazu deine zuletzt gewonnenen Clutches.
-- **Match-Details**: eine Spalte für alle zehn Spieler und deine eigenen Clutches mit Runde und Ausgang.
-- **Rückblick und Ruhmeshalle**: Der Rückblick nennt gewonnene Clutches, die Ruhmeshalle hat die neue Kategorie „Meiste gewonnene Clutches“.
-- Gewonnen heißt: Dein Team hat die Runde geholt, auch durch Defuse, Spike oder Zeit. Kills nach dem Rundenende, aufgegebene Runden und Modi mit Respawn zählen nicht. Hat ein Mitspieler die Verbindung verloren, kann ein Clutch fehlen. Vorhandene Matches werden nach dem Update im Hintergrund nachgerechnet.
+- **Mit Mates**: Jeder Account belegt in der Ruhmeshalle je Kategorie höchstens einen Platz, mit seinem besten Wert. Platz 2 und 3 gehen an die nächstbesten Mitspieler.
+- **Du**: Je Kategorie steht nur noch dein bester Wert.
+- **Gleichstand**: Bei Kills, First Kills, Assists, Multi-Kills, Aces und Clutches gewinnt jetzt das Match mit weniger Runden, weil es schwerer ist. Bei „Wenigste Tode“ ist es das Match mit mehr Runden. Sind auch die Runden gleich, bleibt das ältere Match vorn.
+- **Rückblick**: Schaffst du deinen Rekord erneut in weniger Runden, zählt das als neuer Rekord.
