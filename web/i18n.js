@@ -215,6 +215,7 @@ window.I18N = {
   "{n} erreicht in {m} Matches": ["{n} reached in {m} matches", "{n} atteints en {m} matchs", "{n} за матчей: {m}"],
   "Zuletzt gewonnen:": ["Recently won:", "Derniers gagnés :", "Последние выигранные:"],
   "Deine Clutches": ["Your clutches", "Tes clutchs", "Твои клатчи"],
+  "wie bisher, aber in {a} statt {b} Runden": ["same as before, but in {a} instead of {b} rounds", "comme avant, mais en {a} rounds au lieu de {b}", "как раньше, но раундов {a} вместо {b}"],
   "Backend nicht erreichbar": ["Backend not reachable", "Backend injoignable", "Бэкенд недоступен"],
   "besser": ["better", "mieux", "лучше"],
   "schlechter": ["worse", "moins bien", "хуже"],

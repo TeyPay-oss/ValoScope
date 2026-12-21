@@ -166,6 +166,14 @@ FAME_CATS = [
     ("deaths", "Wenigste Tode", lambda r: -r["deaths"], "neg", None),
 ]
 FAME_MIN_ROUNDS = 13
+FAME_COUNTS = {"kills", "fk", "assists", "multi", "aces", "clutch"}
+
+
+def fame_key(key: str, fn, r) -> tuple:
+    """Größer ist besser. Gleichstand bei Anzahlen: weniger gespielte Runden zählen mehr, weil es schwerer ist.
+    Bei "Wenigste Tode" umgekehrt."""
+    rounds = r.get("rounds") or 0
+    return fn(r), -rounds if key in FAME_COUNTS else rounds if key == "deaths" else 0
 
 
 def fame_value(fmt, v):
@@ -190,8 +198,9 @@ def hall_of_fame(rows: list[dict], top: int = 3, lang: str = "de", unique: bool 
     out = []
     for key, label, fn, fmt, cond in FAME_CATS:
         cand = [r for r in rows if fame_eligible(r) and (cond is None or cond(r))]
-        # beim Gleichstand zählt das frühere Match (wer den Rekord zuerst aufgestellt hat)
-        cand.sort(key=lambda r: (-fn(r), r["start_ms"]))
+        # danach zählt das frühere Match (wer den Rekord zuerst aufgestellt hat)
+        cand.sort(key=lambda r: r["start_ms"])
+        cand.sort(key=lambda r: fame_key(key, fn, r), reverse=True)
         if unique:
             best = {}
             for r in cand:
@@ -213,13 +222,16 @@ def fame_for_match(row: dict, history: list[dict], lang: str = "de") -> dict:
             continue
         others = [r for r in history if fame_eligible(r) and r["match_id"] != row["match_id"] and (cond is None or cond(r))]
         v = fn(row)
-        better = sum(1 for r in others if fn(r) > v)
-        best_before = max((fn(r) for r in others), default=None)
+        mine = fame_key(key, fn, row)
+        better = sum(1 for r in others if fame_key(key, fn, r) > mine)
+        top = max(others, key=lambda r: fame_key(key, fn, r), default=None)
+        best_before = fn(top) if top else None
         items.append({"key": key, "label": tr(lang, label), "value": fame_value(fmt, v), "rank": better + 1,
-                      "of": len(others) + 1, "record": best_before is None or v > best_before,
+                      "of": len(others) + 1, "record": top is None or mine > fame_key(key, fn, top),
+                      "prev_rounds": top["rounds"] if top and best_before == v else None,
                       "prev": fame_value(fmt, best_before) if best_before is not None else None})
     items.sort(key=lambda i: (i["rank"], -i["of"]))
-    return {"counts": True, "items": items, "games": sum(1 for r in history if fame_eligible(r))}
+    return {"counts": True, "rounds": row.get("rounds"), "items": items, "games": sum(1 for r in history if fame_eligible(r))}
 
 
 # ================================================================ Agentenauswahl

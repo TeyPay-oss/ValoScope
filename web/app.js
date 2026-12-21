@@ -1061,7 +1061,7 @@ async function renderFame() {
   if (d.empty) {
     v.innerHTML = head + empty(t("Noch keine Einträge"), S.fameScope === "mates" ? t("Spiel ein volles Match zusammen mit Freunden in deiner Party, dann erscheinen ihre Bestwerte hier.") : t("Nach deinem ersten vollen Match landen deine besten Werte hier."));
   } else {
-    v.innerHTML = head + `<div class="fame-grid">${d.categories.map((c) => {
+    v.innerHTML = head + `<div class="fame-grid ${S.fameScope === "me" ? "solo" : ""}">${d.categories.map((c) => {
       const [first, ...rest] = c.entries;
       if (!first) return `<div class="card fame-card" data-a><div class="fame-label">${esc(c.label)}</div><div class="muted">${t("Noch kein Eintrag")}</div></div>`;
       return `<div class="card fame-card" data-a>
@@ -1091,7 +1091,7 @@ function recapFame(f) {
   const top = f.items.filter((i) => i.rank <= 3);
   const list = (top.length ? top : f.items.slice(0, 1)).map((i) => {
     const badge = i.record ? `<span class="fame-new">${t("Neuer Rekord")}</span>` : `<span class="medal ${MEDAL[i.rank - 1] || ""}">${i.rank}</span>`;
-    const note = i.record ? (i.prev ? t("bisher {v}", { v: esc(i.prev) }) : t("erster Eintrag")) : t("Platz {r} von {n}", { r: i.rank, n: i.of });
+    const note = i.record ? (i.prev_rounds ? t("wie bisher, aber in {a} statt {b} Runden", { a: f.rounds, b: i.prev_rounds }) : i.prev ? t("bisher {v}", { v: esc(i.prev) }) : t("erster Eintrag")) : t("Platz {r} von {n}", { r: i.rank, n: i.of });
     return `<li>${badge}<span>${esc(i.label)}</span><b class="num">${esc(i.value)}</b><span class="faint">${note}</span></li>`;
   }).join("");
   return `<div class="rc-fame"><div class="lbl">${t("Ruhmeshalle")}${top.length ? "" : `, ${t("bester Wert")}`}</div><ul>${list}</ul>

@@ -1485,7 +1485,7 @@ class Service:
         public = self.db.public_names()
         my_name = (getattr(self, "_me_name", None) or (None, None))[1]
         mates = set()
-        cats = hall_of_fame(rows, 3, self.lang, unique=scope == "mates")      # allein: deine drei besten Matches
+        cats = hall_of_fame(rows, 3, self.lang, unique=True)      # allein bleibt so nur dein bester Wert
         for c in cats:
             for e in c["entries"]:
                 is_me = e["puuid"] == me

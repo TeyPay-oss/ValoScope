@@ -900,3 +900,5 @@ svg.umap .ghost line { stroke: var(--better); stroke-width: .35; }
 .cl-chip { padding: 2px 9px; border-radius: 6px; background: var(--slate-2); }
 .cl-chip.w b { color: var(--win); }
 .cl-chip.l b { color: var(--loss); }
+
+.fame-grid.solo .fame-top { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
