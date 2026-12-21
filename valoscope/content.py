@@ -78,6 +78,17 @@ def _codename(asset_path: str) -> str:
     return ""
 
 
+def _spawns(m: dict) -> dict | None:
+    """Spawn-Positionen beider Seiten aus den Map-Beschriftungen. "superRegion" ist in jeder Sprache gleich."""
+    out = {}
+    for c in m.get("callouts") or []:
+        region = c.get("superRegion") or ""
+        side = "attack" if region.endswith("AttackerSide") else "defense" if region.endswith("DefenderSide") else None
+        if side and side not in out and c.get("location"):
+            out[side] = (round(c["location"]["x"]), round(c["location"]["y"]))
+    return out if len(out) == 2 else None
+
+
 class Content:
     def __init__(self, cache_dir: str, log=print):
         self.log = log
@@ -132,7 +143,7 @@ class Content:
                 "name": m["displayName"], "splash": self.img(m.get("splash")), "icon": self.img(m.get("listViewIcon")),
                 # Minimap + Umrechnung Spielkoordinaten -> Bild (für die Todes-Karte)
                 "minimap": self.img(m.get("displayIcon")),
-                "minimap_url": m.get("displayIcon"),
+                "minimap_url": m.get("displayIcon"), "spawns": _spawns(m),
                 "xm": m.get("xMultiplier"), "ym": m.get("yMultiplier"),
                 "xa": m.get("xScalarToAdd"), "ya": m.get("yScalarToAdd"),
             }

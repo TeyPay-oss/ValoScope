@@ -780,6 +780,14 @@ AGENT_TIPS = {
 }
 
 
+# In der Verteidigung gelten andere Zeitpunkte als beim Vorstoß
+DEFENSE_TIPS = {
+    "flash": "In der Verteidigung erst werfen, wenn der Gegner durch den Eingang kommt, oder beim Retake. Nicht auf Verdacht.",
+    "recon": "In der Verteidigung früh auf den Eingang schauen, damit ihr wisst, wohin der Angriff geht, und die nächste für den "
+             "Retake aufheben.",
+}
+
+
 def _repeat_spot(evals) -> dict | None:
     """Falle oder Aufklärung, die auf derselben Map und Seite fast immer an derselben Stelle landet."""
     groups = defaultdict(list)
@@ -838,7 +846,42 @@ def _sentinel(evals) -> dict | None:
             "attack": len(att), "flank": sum(1 for c in att if c["flank"])}
 
 
-def summarize(evals: list[dict], lang: str = "de") -> dict:
+def side_view(ev: dict, side: str) -> dict:
+    """Ein Match, reduziert auf die Runden einer Seite."""
+    att = side == "attack"
+    rounds = [r for r in range(ev["rounds"]) if (attacking_team(r) == ev.get("my_team")) == att]
+    rs = set(rounds)
+    return dict(ev, items=[it for it in ev["items"] if it["round"] in rs], rounds=len(rounds),
+                ctx=[c for c in ev.get("ctx") or [] if c["attack"] == att])
+
+
+def summarize(evals: list[dict], lang: str = "de", side: str = "") -> dict:
+    """Zusammenfassung für eine Seite oder beide. Bei beiden Seiten werden die Hinweise zusätzlich je Seite geprüft:
+    Trifft einer nur auf eine Seite zu, steht er mit den Zahlen dieser Seite da."""
+    if side:
+        out = _summarize([side_view(e, side) for e in evals], lang, side)
+        for t in out["tips"]:
+            t["side"] = side
+        return out
+    out = _summarize(evals, lang)
+    parts = {s: {t["title"]: t for t in _summarize([side_view(e, s) for e in evals], lang, s)["tips"]} for s in ("attack", "defense")}
+    tips, seen = [], set()
+    for t in out["tips"]:
+        a, d = parts["attack"].get(t["title"]), parts["defense"].get(t["title"])
+        seen.add(t["title"])
+        if a and d and a["tone"] != d["tone"]:
+            tips += [dict(a, side="attack"), dict(d, side="defense")]
+        elif bool(a) != bool(d):
+            tips.append(dict(a or d, side="attack" if a else "defense"))
+        else:
+            tips.append(t)
+    for s, ts in parts.items():      # nur auf einer Seite ein Problem, über alles gerechnet unauffällig
+        tips += [dict(t, side=s) for title, t in ts.items() if title not in seen and t["tone"] == "bad"]
+    out["tips"] = tips
+    return out
+
+
+def _summarize(evals: list[dict], lang: str = "de", side: str = "") -> dict:
     """Fasst mehrere bewertete Matches zur eigenen Utility zusammen (+ Hinweise)."""
     def T(key, **kw):
         return tr(lang, key, **kw)
@@ -905,6 +948,8 @@ def summarize(evals: list[dict], lang: str = "de") -> dict:
     sentinel, repeat, recharge = _sentinel(evals), _repeat_spot(evals), _recharge(evals)
 
     def advice(cat):
+        if side == "defense" and cat in DEFENSE_TIPS:
+            return " " + T(DEFENSE_TIPS[cat])
         a = AGENT_TIPS.get((my_code, cat))
         return " " + T(a) if a else ""
 
@@ -927,7 +972,8 @@ def summarize(evals: list[dict], lang: str = "de") -> dict:
                      "text": T("Nur in {n} von {d} Angriffsrunden stand eine deiner Fallen hinter dem Team. Setz früh eine auf "
                                "den Weg, über den Gegner in euren Rücken kommen.", n=sentinel["flank"], d=sentinel["attack"])})
     if smoke:
-        if with_contact and smoke["own"] >= 30:
+        # In der Verteidigung liegt die eigene Engstelle näher am Team, da ist mehr normal
+        if with_contact and smoke["own"] >= (50 if side == "defense" else 30):
             tips.append({"tone": "bad", "title": T("Smokes zu nah am eigenen Team"),
                          "text": T("{p} % deiner Smokes mit Gegnerkontakt lagen näher an deinem Team als am Gegner. "
                                    "So kann der Gegner bis an den Smoke vorrücken und bekommt Raum geschenkt – "
@@ -958,7 +1004,7 @@ def summarize(evals: list[dict], lang: str = "de") -> dict:
             tips.append({"tone": tone, "title": T("Kämpfe an deinen Smokes"),
                          "text": T("Während deine Smokes standen, gingen {w} von {n} Duellen in ihrer Nähe an dein "
                                    "Team ({p} %).", w=smoke["won"], n=smoke["won"] + smoke["lost"], p=smoke["fight_rate"])})
-        if smoke["smoke_rounds"] >= 4 and smoke["late_rounds"] / smoke["smoke_rounds"] >= 0.4:
+        if smoke["smoke_rounds"] >= 4 and smoke["late_rounds"] / smoke["smoke_rounds"] >= (0.6 if side == "defense" else 0.4):
             tips.append({"tone": "bad", "title": T("Smokes kommen oft zu spät"),
                          "text": T("In {a} von {b} Runden lag dein erster Smoke erst nach dem ersten Kill der Runde. "
                                    "Smokes wirken am stärksten, bevor das erste Duell fällt.",
@@ -966,8 +1012,10 @@ def summarize(evals: list[dict], lang: str = "de") -> dict:
         if smoke["gone"] >= 3 and smoke["gone"] / smoke["n"] >= 0.2:
             tips.append({"tone": "bad", "title": T("Smokes zu früh weg"),
                          "text": T("{n} von {d} Smokes waren schon verschwunden, als kurz danach an derselben Stelle gekämpft "
-                                   "wurde. Setz sie erst, wenn dein Team losgeht oder der Gegner anrückt.",
-                                   n=smoke["gone"], d=smoke["n"])})
+                                   "wurde.", n=smoke["gone"], d=smoke["n"]) + " " + (
+                             T("Setz sie erst, wenn dein Team losgeht.") if side == "attack" else
+                             T("Setz sie erst, wenn du den Gegner am Eingang hörst oder siehst.") if side == "defense" else
+                             T("Setz sie erst, wenn dein Team losgeht oder der Gegner anrückt."))})
         elif smoke["nocontact"] >= 50 and smoke["n"] >= 6:
             tips.append({"tone": "neutral", "title": T("Viele Smokes ohne Gefecht"),
                          "text": T("Bei {p} % deiner Smokes gab es in ihrer Standzeit keinen Kill in der Runde. "

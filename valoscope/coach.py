@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from .analysis import parse_match
+from .sides import overpeek, pushed
 from .deaths import extract_events
 from .i18n import nf, role_name, tr
 
@@ -81,7 +82,7 @@ def _diff(me, ref, mode):
     return ((me - ref) / abs(ref)) / mode[1] if ref else None
 
 
-def build(raws: list, me: str, agent_id: str, content, lang: str = "de") -> dict:
+def build(raws: list, me: str, agent_id: str, content, lang: str = "de", lead=None) -> dict:
     T = lambda key, **kw: tr(lang, key, **kw)  # noqa: E731
     N = lambda x, d=0: nf(lang, x, d)          # noqa: E731
     agent_id = agent_id.lower()
@@ -102,7 +103,7 @@ def build(raws: list, me: str, agent_id: str, content, lang: str = "de") -> dict
                     _add(mine, p, mdp.get(p["puuid"], {}), rounds)
                     _add(per_map[m["map_id"]], p, mdp.get(p["puuid"], {}), rounds)
                     my_matches.append((m["start_ms"], p, rounds))
-                    ev = extract_events(md, me)
+                    ev = extract_events(md, me, lead)
                     events["deaths"] += ev["deaths"]
                     events["kills"] += ev["kills"]
                 else:
@@ -126,8 +127,21 @@ def build(raws: list, me: str, agent_id: str, content, lang: str = "de") -> dict
 
     insights = []
 
-    def add(kind, title, text, key=None, weight=1.0):
-        insights.append({"kind": kind, "title": title, "text": text, "key": key, "weight": weight})
+    def add(kind, title, text, key=None, weight=1.0, side=""):
+        insights.append({"kind": kind, "title": title, "text": text, "key": key, "weight": weight, "side": side})
+
+    side_deaths = {s: [d for d in events["deaths"] if d["side"] == s] for s in ("attack", "defense")}
+
+    def by_side(pred):
+        """Anteil je Seite; betont die Seite, auf der es deutlich häufiger passiert (je mindestens 8 Tode)."""
+        r = {s: sum(1 for d in ds if pred(d)) / len(ds) if len(ds) >= 8 else None for s, ds in side_deaths.items()}
+        a, d = r["attack"], r["defense"]
+        if a is None or d is None or max(a, d) < 0.08 or abs(a - d) < 0.1 or max(a, d) < 1.4 * min(a, d):
+            return "", ""
+        side = "attack" if a > d else "defense"
+        text = T("Vor allem im Angriff: {a} % gegenüber {b} % in der Verteidigung.", a=N(a * 100), b=N(d * 100)) if side == "attack" \
+            else T("Vor allem in der Verteidigung: {a} % gegenüber {b} % im Angriff.", a=N(d * 100), b=N(a * 100))
+        return side, " " + text
 
     # ---------------------------------------------------------- 1) Kennzahlen-Vergleich
     comparison = []
@@ -171,6 +185,38 @@ def build(raws: list, me: str, agent_id: str, content, lang: str = "de") -> dict
                 T("{me} Assists pro Runde, mehr als der Vergleich ({ref}). Deine Utility kommt beim Team an.",
                   me=N(m_me["apr"], 2), ref=N(ref["apr"], 2)), "apr", 1.3)
 
+    # Erste Tode nach Seite: an den Hinweis hängen, der schon da ist
+    fd_side, fd_text = by_side(lambda d: d["first"])
+    for i in insights:
+        if i["key"] == "fd_pr" and i["kind"] == "weak" and fd_text:
+            i["side"], i["text"] = fd_side, i["text"] + fd_text + " " + (
+                T("In der Verteidigung musst du den ersten Kampf nicht suchen: Lass den Gegner zu dir kommen.") if fd_side == "defense"
+                else T("Im Angriff erst nach einer Flash oder Aufklärung hineingehen, mit einem Mitspieler direkt dahinter."))
+
+    # ---------------------------------------------------------- 2b) Vorstöße als Verteidiger, Peeks nach dem Plant
+    push_d = [d for d in side_deaths["defense"] if pushed(d)]
+    push_k = [k for k in events["kills"] if pushed(k)]
+    nd = len(side_deaths["defense"])
+    if nd >= 6 and len(push_d) >= 3 and len(push_d) / nd >= 0.15 and len(push_k) < len(push_d):
+        ahead = sum(1 for d in push_d if d["own"] >= d["foe"])
+        text = T("{n} deiner {d} Tode in der Verteidigung passierten vor dem Plant in der Hälfte der Angreifer, bei {k} Kills dort. "
+                 "Der Angreifer muss zu dir kommen, die Zeit läuft für dich. Halte den Spot und stoß nur mit Flash, Info oder "
+                 "Mitspieler vor.", n=len(push_d), d=nd, k=len(push_k))
+        if ahead / len(push_d) >= 0.6:
+            text += " " + T("{n}× wart ihr dabei nicht einmal in Unterzahl.", n=ahead)
+        add("weak", T("Unnötige Vorstöße als Verteidiger"), text, None, 1.9, "defense")
+    elif len(push_k) >= 5 and len(push_k) >= 1.5 * max(len(push_d), 1):
+        add("strong", T("Deine Vorstöße als Verteidiger lohnen sich"),
+            T("{k} Kills in der Hälfte der Angreifer stehen {n} Tode gegenüber. Wechsle die Stellen, damit es unberechenbar bleibt.",
+              k=len(push_k), n=len(push_d)), None, 1.1, "defense")
+    over = [d for d in side_deaths["attack"] if overpeek(d)]
+    na = len(side_deaths["attack"])
+    if na >= 6 and len(over) >= 3 and len(over) / na >= 0.15:
+        add("weak", T("Nach dem Plant zu viel riskiert"),
+            T("{n} deiner {d} Tode im Angriff passierten nach dem Plant, ohne Unterzahl und ohne Trade. Nach dem Plant läuft die Zeit "
+              "für euch: Bleib in Deckung, halte den Spike im Blick und zwing den Gegner zum Peek.", n=len(over), d=na),
+            None, 1.5, "attack")
+
     # ---------------------------------------------------------- 3) Utility
     if ref and m_me.get("util_pr") is not None and ref.get("util_pr"):
         if m_me["util_pr"] < ref["util_pr"] * 0.8:
@@ -203,24 +249,34 @@ def build(raws: list, me: str, agent_id: str, content, lang: str = "de") -> dict
         early = sum(1 for d in deaths if d["time_s"] < 20) / len(deaths)
         long_range = [d for d in deaths if d["dist"] is not None and d["dist"] > 25 and d["dtype"] == "Weapon"]
         ops = [d for d in deaths if d["dtype"] == "Weapon" and content.weapons.get(d["item"], "").lower() == "operator"]
+        t_side, t_text = by_side(lambda d: not d.get("traded"))
+        e_side, e_text = by_side(lambda d: d["time_s"] < 20)
+        l_side, l_text = by_side(lambda d: d["dist"] is not None and d["dist"] > 25 and d["dtype"] == "Weapon")
+        o_side, o_text = by_side(lambda d: d["dtype"] == "Weapon" and content.weapons.get(d["item"], "").lower() == "operator")
+        early_def = side_deaths["defense"] and sum(1 for d in side_deaths["defense"] if d["time_s"] < 20) / len(side_deaths["defense"])
         if traded < 0.15:
             add("weak", T("Deine Tode werden selten getradet"),
                 T("Nur {p} % deiner Tode rächt ein Mitspieler innerhalb von 5 Sekunden. Du stehst oft allein. "
-                  "Spiel näher an deinem Team oder sag deine Position an, bevor du peekst.", p=N(traded * 100)), None, 1.2)
-        if early > 0.35:
-            tip = T("Für einen Duellanten ist das teilweise normal, aber nur mit Utility davor.") if role == "duelist" \
+                  "Spiel näher an deinem Team oder sag deine Position an, bevor du peekst.", p=N(traded * 100)) + t_text, None, 1.2, t_side)
+        if early > 0.35 or len(side_deaths["defense"]) >= 8 and early_def > 0.35:
+            if early <= 0.35:
+                early, e_side = early_def, "defense"
+                e_text = ""
+            tip = T("In der Verteidigung kommt der Gegner zu dir. Frühe Tode dort sind meist vermeidbar.") if e_side == "defense" else T("Für einen Duellanten ist das teilweise normal, aber nur mit Utility davor.") if role == "duelist" \
                 else T("Das kostet dein Team früh einen Spieler. Prüf, ob du zu früh in offene Winkel läufst.")
             add("weak", T("Viele frühe Tode"),
-                T("{p} % deiner Tode passieren in den ersten 20 Sekunden der Runde.", p=N(early * 100)) + " " + tip,
-                None, 1.1 if role != "duelist" else 0.6)
+                (T("{p} % deiner Tode in der Verteidigung passieren in den ersten 20 Sekunden der Runde.", p=N(early * 100))
+                 if e_side == "defense" and not e_text else
+                 T("{p} % deiner Tode passieren in den ersten 20 Sekunden der Runde.", p=N(early * 100))) + e_text + " " + tip,
+                None, 1.1 if role != "duelist" or e_side == "defense" else 0.6, e_side)
         if len(long_range) / len(deaths) > 0.3:
             add("info", T("Du verlierst viele Duelle auf Distanz"),
                 T("{p} % deiner Waffen-Tode passieren über 25 m. Lange Winkel lieber mit Utility nehmen oder "
-                  "Engagements auf kürzere Distanz erzwingen.", p=N(len(long_range) / len(deaths) * 100)), None, 0.9)
+                  "Engagements auf kürzere Distanz erzwingen.", p=N(len(long_range) / len(deaths) * 100)) + l_text, None, 0.9, l_side)
         if len(ops) / len(deaths) > 0.15:
             add("info", T("Der Operator erwischt dich oft"),
                 T("{n} deiner {total} Tode kamen vom Operator. Peek bekannte Op-Winkel nicht trocken, sondern mit Smoke, "
-                  "Flash oder Jiggle-Peek.", n=len(ops), total=len(deaths)), None, 0.9)
+                  "Flash oder Jiggle-Peek.", n=len(ops), total=len(deaths)) + o_text, None, 0.9, o_side)
 
     # ---------------------------------------------------------- 6) Angriff / Verteidigung
     att = [e for e in events["kills"] if e["side"] == "attack"], [e for e in deaths if e["side"] == "attack"]

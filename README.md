@@ -101,6 +101,7 @@ Layout: **Live** · **Stats** (Overview, Matches, Teammates, Hall of Fame) · **
 - RR history chart with rank tiers, for the current act or overall, with winning and losing streaks highlighted and the RR change, best point and longest streak above it
 - Breakdown by map and agent, streak of the last 20 matches
 - **Progress & tasks:** charts for headshot rate, K/D, ACS, ADR, KAST and first death rate per match with a 5-match average and your lobby average as reference. From these, ValoScope derives up to three tasks for your next 5 full matches (e.g. "More headshots: your lobbies are at 25 %, you at 18 %, goal 22.5 %") and tracks whether you made them. Your current tasks are also shown in the live match and in the overlay.
+- Attack and defence are judged separately: tips say which side they apply to and use that side's numbers. New: needless pushes as a defender (deaths before the plant in the attackers' half, derived from walking distances on the map; not on Fracture) and too much risk after the plant on attack. Deaths and Utility can be filtered by side.
 - All of this is on one page: tasks on top, then tips per agent, then your progress charts.
 - **Hall of Fame:** your best single-match values from won matches (13+ rounds) – highest K/D, most kills, highest ACS, ADR, headshot rate and KAST, most first kills, assists, multi-kills and aces, fewest deaths – top 3 each with date, map and agent. "With mates" includes friends from your party. The recap shows which Hall of Fame places a match reached.
 - Win rate together with party members
@@ -193,6 +194,7 @@ GitHub (updates) ─────┘          ▼
 | `insights.py` | Post-match recap, win-chance accuracy, shared matches |
 | `replay.py`, `ue_replay.py` | Valorant replays (`.vrf`): Unreal Engine 5 network stream, objects with positions |
 | `passages.py` | Read walls from the minimap, check smokes in passages |
+| `sides.py` | Which half of the map belongs to whom, defender pushes |
 | `utility.py` | Detect utility, assign the caster, rate smokes and support |
 | `updater.py` | Update check on GitHub, checksum, replacing the exe |
 | `i18n.py` | Translations of backend texts |
@@ -324,6 +326,7 @@ Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler, Ruhmeshalle)
 - RR-Verlauf als Diagramm mit Rang-Stufen, für den aktuellen Act oder insgesamt, mit hervorgehobenen Sieges- und Niederlagenserien sowie RR-Änderung, bestem Stand und längster Serie darüber
 - Auswertung nach Map und nach Agent, Serie der letzten 20 Matches
 - **Entwicklung & Aufgaben:** Grafiken zu HS-Quote, K/D, ACS, ADR, KAST und First-Death-Quote je Match, mit Schnitt über 5 Matches und dem Schnitt deiner Lobbys als Vergleich. Daraus leitet ValoScope bis zu drei Aufgaben für deine nächsten 5 vollen Matches ab (z. B. „Mehr Kopftreffer: deine Lobbys liegen bei 25 %, du bei 18 %, Ziel 22,5 %“) und rechnet danach ab, ob du sie geschafft hast. Die laufenden Aufgaben stehen auch im Live-Match und im Overlay.
+- Angriff und Verteidigung werden getrennt bewertet: Hinweise nennen die Seite und nutzen deren Zahlen. Neu: unnötige Vorstöße als Verteidiger (Tode vor dem Plant in der Hälfte der Angreifer, berechnet aus den Laufwegen auf der Map; nicht auf Fracture) und zu viel Risiko nach dem Plant im Angriff. Tode und Utility lassen sich nach Seite filtern.
 - Alles steht auf einer Seite: oben die Aufgaben, dann die Hinweise je Agent, darunter deine Entwicklung.
 - **Ruhmeshalle:** deine besten Einzelwerte aus gewonnenen Matches (ab 13 Runden) – höchste K/D, meiste Kills, höchster ACS, ADR, HS-Quote und KAST, meiste First Kills, Assists, Multi-Kills und Aces, wenigste Tode – jeweils die Top 3 mit Datum, Map und Agent. „Mit Mates“ bezieht Freunde aus deiner Party mit ein. Der Rückblick zeigt, welche Plätze ein Match erreicht hat.
 - Winrate zusammen mit Party-Mitgliedern
@@ -414,6 +417,7 @@ GitHub (Updates) ─────┘          ▼
 | `insights.py` | Rückblick nach dem Match, Prüfung der Siegchance, gemeinsame Matches |
 | `replay.py`, `ue_replay.py` | Valorant-Replays (`.vrf`): Unreal-Engine-5-Netzwerkstrom, Objekte mit Position |
 | `passages.py` | Wände aus der Minimap lesen, Smokes in Durchgängen prüfen |
+| `sides.py` | Welche Map-Hälfte wem gehört, Vorstöße als Verteidiger |
 | `utility.py` | Utility erkennen, Werfer zuordnen, Smokes und Support bewerten |
 | `updater.py` | Update-Prüfung auf GitHub, Prüfsumme, Austausch der Exe |
 | `i18n.py` | Übersetzungen der Texte aus dem Backend |

@@ -5,6 +5,7 @@ import math
 from collections import Counter, defaultdict
 
 from .i18n import tr
+from .sides import pushed
 
 TRADE_WINDOW_MS = 5000
 ABILITY_SLOTS = {"ability1": "Q", "ability2": "E", "grenadeability": "C", "ultimate": "Ulti", "passive": "Passiv"}
@@ -38,8 +39,10 @@ def _loc(kill: dict, subject: str):
     return None
 
 
-def extract_events(md: dict, me: str) -> dict:
-    """Alle eigenen Tode und Kills eines Matches als Ereignisliste."""
+def extract_events(md: dict, me: str, lead=None, only: str = "") -> dict:
+    """Alle eigenen Tode und Kills eines Matches als Ereignisliste.
+
+    lead(map, x, y): Map-Hälfte (siehe sides.py). only: "attack" oder "defense" nimmt nur diese Runden."""
     players = {p["subject"]: p for p in md.get("players", [])}
     if me not in players:
         return {"deaths": [], "kills": [], "recv": Counter(), "dealt": Counter()}
@@ -51,6 +54,9 @@ def extract_events(md: dict, me: str) -> dict:
     for i, rnd in enumerate(md.get("roundResults") or []):
         n = rnd.get("roundNum", i)
         side = "attack" if attacking_team(n) == my_team else "defense"
+        if only and side != only:
+            continue
+        plant = rnd.get("plantRoundTime") or None
         dmg = defaultdict(lambda: Counter())  # (angreifer, opfer) -> Treffer
         all_kills = []
         for ps in rnd.get("playerStats") or []:
@@ -67,8 +73,11 @@ def extract_events(md: dict, me: str) -> dict:
             all_kills.extend(ps.get("kills") or [])
         all_kills.sort(key=lambda k: k.get("roundTime", 0))
         died_at = {k.get("victim"): k.get("roundTime", 0) for k in all_kills}
+        alive = Counter(p.get("teamId") == my_team for p in players.values())
         for idx, k in enumerate(all_kills):
             killer, victim = k.get("killer"), k.get("victim")
+            own, foe = alive[True], alive[False]
+            alive[players.get(victim, {}).get("teamId") == my_team] -= 1
             if me not in (killer, victim):
                 continue
             other = killer if victim == me else victim
@@ -89,8 +98,10 @@ def extract_events(md: dict, me: str) -> dict:
                 "first": idx == 0, "dist": round(dist, 1) if dist is not None else None,
                 "x": (vloc or {}).get("x") if victim == me else (kloc or {}).get("x"),
                 "y": (vloc or {}).get("y") if victim == me else (kloc or {}).get("y"),
+                "own": own, "foe": foe, "planted": bool(plant and k.get("roundTime", 0) > plant),
                 "vx": (vloc or {}).get("x"), "vy": (vloc or {}).get("y"),
             }
+            ev["lead"] = lead(map_id, ev["x"], ev["y"]) if lead else None
             if victim == me:
                 # getradet: dein Mörder stirbt innerhalb von 5 s durch einen Mitspieler
                 t = died_at.get(killer)
@@ -172,7 +183,7 @@ def summarize(events: dict, content, public_names: dict, rounds_total: int, lang
     maps = defaultdict(lambda: {"deaths": [], "kills": []})
     for d in deaths:
         if d["vx"] is not None:
-            maps[d["map_id"]]["deaths"].append([d["vx"], d["vy"], d["hs"] > 0])
+            maps[d["map_id"]]["deaths"].append([d["vx"], d["vy"], d["hs"] > 0, pushed(d)])
     for k in kills:  # bei Kills: deine Position beim Schuss
         if k["x"] is not None:
             maps[k["map_id"]]["kills"].append([k["x"], k["y"], k["hs"] > 0])
@@ -210,6 +221,9 @@ def summarize(events: dict, content, public_names: dict, rounds_total: int, lang
         "time_deaths": hist(deaths, "time_s", TIME_BUCKETS),
         "time_kills": hist(kills, "time_s", TIME_BUCKETS),
         "sides": sides,
+        "pushes": {"deaths": sum(1 for d in deaths if pushed(d)), "kills": sum(1 for k in kills if pushed(k)),
+                   "of": sum(1 for d in deaths if d["side"] == "defense"),
+                   "known": any(d.get("lead") is not None for d in deaths)},
         "agents": agents,
         "nemesis": nem_l,
         "maps": map_list,

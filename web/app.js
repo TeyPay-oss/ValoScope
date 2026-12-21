@@ -52,7 +52,7 @@ const S = {
   queue: "competitive", limit: 50, queues: [], statsCache: null,
   liveKey: null, liveSeen: new Set(),
   deathMatch: "", deathMap: null, deathMode: "deaths", deathChart: "dist",
-  coachAgent: "", breakdown: "map", rrScope: "act", fameScope: "me", devMetric: "hs",
+  coachAgent: "", breakdown: "map", rrScope: "act", fameScope: "me", devMetric: "hs", side: "",
   utilAgent: "", utilMatch: "", utilMap: null, utilRound: 0, utilEnemy: false, utilTimer: null,
   utilHide: new Set(["move"]), utilKills: true,
 };
@@ -276,6 +276,10 @@ const RISKY = new Set(["scout_enemies", "infer_enemy_parties"]);
 const kpi = (label, value, hint = "", trend = "") => `<div class="kpi" data-a><div class="label">${label}</div><div class="value num">${value}</div>${hint ? `<div class="hint">${hint}</div>` : ""}${trend ? `<div class="trend">${trend}</div>` : ""}</div>`;
 const cardHead = (title, hint = "", end = "") => `<div class="card-head"><h3>${title}</h3>${hint ? `<span class="hint">${hint}</span>` : ""}${end ? `<div class="end">${end}</div>` : ""}</div>`;
 const seg = (id, options, active) => `<div class="seg" id="${id}">${options.map(([k, l]) => `<button data-v="${k}" class="${k === active ? "active" : ""}">${l}</button>`).join("")}</div>`;
+// Angriff / Verteidigung: gilt für Tode und Utility gemeinsam
+const sideSeg = () => seg("side-seg", [["", t("Beide Seiten")], ["attack", t("Angriff")], ["defense", t("Verteidigung")]], S.side);
+const bindSide = (v, render) => $$("#side-seg button", v).forEach((b) => b.addEventListener("click", () => { S.side = b.dataset.v; S.animate = false; render(); }));
+const sideChip = (s) => (s ? `<span class="chip side-${s}">${s === "attack" ? t("Angriff") : t("Verteidigung")}</span>` : "");
 const empty = (title, text) => `<div class="empty" data-a>${EMPTY_ICON}<div class="big">${title}</div>${text}</div>`;
 
 // ================================================================== Navigation
@@ -1139,7 +1143,7 @@ function groupedBars(labels, a, b, names, colors) {
 function deathMap(m, mode) {
   if (!m || m.xm === null || m.xm === undefined) return `<div class="muted">${t("Für diese Map fehlen die Koordinaten-Daten.")}</div>`;
   const pos = (p) => [(p[1] * m.xm + m.xa) * 100, (p[0] * m.ym + m.ya) * 100];
-  const dots = (pts, cls, label) => pts.map((p, i) => { const [x, y] = pos(p); return `<circle class="${cls} ${p[2] ? "hs" : ""}" style="--i:${Math.min(i, 60)}" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${p[2] ? 0.95 : 0.8}" data-tip="${label}${p[2] ? ", " + t("mit Kopftreffer") : ""}"/>`; }).join("");
+  const dots = (pts, cls, label) => pts.map((p, i) => { const [x, y] = pos(p); return `<circle class="${cls} ${p[2] ? "hs" : ""} ${p[3] ? "push" : ""}" style="--i:${Math.min(i, 60)}" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${p[2] ? 0.95 : 0.8}" data-tip="${label}${p[2] ? ", " + t("mit Kopftreffer") : ""}${p[3] ? ", " + t("Vorstoß als Verteidiger") : ""}"/>`; }).join("");
   const img = m.minimap ? `<image href="${esc(m.minimap)}" x="0" y="0" width="100" height="100" opacity=".55"/>` : `<rect width="100" height="100" fill="url(#grid)"/>`;
   return `<svg viewBox="0 0 100 100" class="dmap"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#2a3652" stroke-width=".3"/></pattern></defs>
     ${img}${mode !== "kills" ? dots(m.deaths, "d-death", t("Tod")) : ""}${mode !== "deaths" ? dots(m.kills, "d-kill", t("Kill")) : ""}</svg>`;
@@ -1184,13 +1188,13 @@ function roundTimeline(d) {
 }
 async function renderDeaths() {
   await loadStats();
-  const q = `deaths?queue=${encodeURIComponent(S.queue)}&limit=${S.limit}`;
+  const q = `deaths?queue=${encodeURIComponent(S.queue)}&limit=${S.limit}&side=${S.side}`;
   let d = await api(q + `&match=${encodeURIComponent(S.deathMatch || "")}`);
   if (S.deathMatch && !d.options.some((o) => o.match_id === S.deathMatch)) { S.deathMatch = ""; d = await api(q); }
   const v = view();
   const picker = `<div class="match-pick" data-a><label class="select"><span>${t("Match")}</span><select id="d-match"><option value="">${t("Alle Matches ({n})", { n: (d.options || []).length })}</option>
     ${(d.options || []).map((o) => `<option value="${esc(o.match_id)}" ${o.match_id === S.deathMatch ? "selected" : ""}>${esc(o.map)} ${o.score} ${won(o.won)}, ${esc(o.agent)} ${o.kda}, ${timeAgo(o.start_ms)}</option>`).join("")}</select></label>
-    ${S.deathMatch ? `<button class="btn ghost" id="d-all">${t("Alle Matches")}</button><button class="btn ghost" id="d-score">${t("Scoreboard")}</button>` : ""}</div>`;
+    ${S.deathMatch ? `<button class="btn ghost" id="d-all">${t("Alle Matches")}</button><button class="btn ghost" id="d-score">${t("Scoreboard")}</button>` : ""}${sideSeg()}</div>`;
   if (d.empty) { v.innerHTML = picker + empty(t("Noch keine Tode ausgewertet"), t("Spiel ein paar Matches mit laufendem ValoScope oder lade ältere Matches.")); bindDeaths(v); return finishRender(); }
   const maxCause = Math.max(...d.causes.map((c) => c.n));
   const causes = d.causes.map((c) => `<div class="hbar"><span class="hb-name">${esc(c.name)}${c.cat !== "weapon" ? ` <span class="chip">${t(CAT[c.cat] || "Sonstiges")}</span>` : ""}</span>
@@ -1212,7 +1216,7 @@ async function renderDeaths() {
       ${kpi(t("One-Tap-Tode"), num(d.one_tap_pct, 0, "%"), t("nur ein Kopftreffer, sonst nichts"), `${t("Deine One-Taps:")} ${cv(d.my_one_tap_pct, d.one_tap_pct, pct(d.my_one_tap_pct), { abs: true, scale: 8, label: t("Deine Tode") })}`)}
       ${kpi(t("Getradet"), num(d.traded_pct, 0, "%"), t("Mitspieler rächt dich binnen 5 s"))}
     </div>
-    <div class="stat-line" data-a><span>${t("Erster Tod der Runde")} <b>${pct(d.first_death_pct)}</b></span><span>${t("Ø Todeszeitpunkt")} <b>${d.avg_death_time !== null ? fmt(d.avg_death_time, 0) + " s" : "–"}</b></span><span>${t("Ø Distanz beim Tod")} <b>${d.avg_death_dist !== null ? fmt(d.avg_death_dist, 0) + " m" : "–"}</b>${d.avg_kill_dist ? ", " + t("bei deinen Kills {n} m", { n: fmt(d.avg_kill_dist, 0) }) : ""}</span><span>${t("Durch Fähigkeiten")} <b>${pct(d.ability_death_pct)}</b></span></div>
+    <div class="stat-line" data-a>${d.pushes.known && S.side !== "attack" ? `<span data-tip="${t("Als Verteidiger vor dem Plant in der Hälfte der Angreifer. Auf der Karte weiß umrandet.")}">${t("Vorstöße als Verteidiger")} <b class="res-w">${d.pushes.kills}</b> : <b class="res-l">${d.pushes.deaths}</b></span>` : ""}<span>${t("Erster Tod der Runde")} <b>${pct(d.first_death_pct)}</b></span><span>${t("Ø Todeszeitpunkt")} <b>${d.avg_death_time !== null ? fmt(d.avg_death_time, 0) + " s" : "–"}</b></span><span>${t("Ø Distanz beim Tod")} <b>${d.avg_death_dist !== null ? fmt(d.avg_death_dist, 0) + " m" : "–"}</b>${d.avg_kill_dist ? ", " + t("bei deinen Kills {n} m", { n: fmt(d.avg_kill_dist, 0) }) : ""}</span><span>${t("Durch Fähigkeiten")} <b>${pct(d.ability_death_pct)}</b></span></div>
     ${d.timeline ? roundTimeline(d) : ""}
     <div class="grid deaths-top">
       <div class="card" data-a>${cardHead(t("Trefferbild"), t("Anteil der Treffer nach Körperzone"))}
@@ -1224,13 +1228,13 @@ async function renderDeaths() {
       <div class="card" data-a>${cardHead(S.deathChart === "dist" ? t("Distanz beim Duell") : t("Zeitpunkt in der Runde"), "", seg("dc-seg", [["dist", t("Distanz")], ["time", t("Zeitpunkt")]], S.deathChart))}
         <div class="legend" style="margin-bottom:6px"><span><i style="background:var(--enemy)"></i>${names[0]}</span><span><i style="background:var(--ally)"></i>${names[1]}</span></div>${chart}</div>
       <div class="card" data-a>${cardHead(t("Angriff und Verteidigung"))}
-        <div class="sides">${["attack", "defense"].map((s) => `<div class="sidebox"><div class="label">${sideName[s]}</div><div class="value num">${cv(sd[s].kd, (sd.attack.kd + sd.defense.kd) / 2, fmt(sd[s].kd, 2), { scale: 0.15, label: t("Ø beider Seiten"), digits: 2 })}</div><div class="sub">${t("K/D, {k} Kills, {d} Tode", { k: sd[s].kills, d: sd[s].deaths })}</div></div>`).join("")}</div>
+        <div class="sides">${["attack", "defense"].filter((s) => !S.side || s === S.side).map((s) => `<div class="sidebox"><div class="label">${sideName[s]}</div><div class="value num">${S.side ? fmt(sd[s].kd, 2) : cv(sd[s].kd, (sd.attack.kd + sd.defense.kd) / 2, fmt(sd[s].kd, 2), { scale: 0.15, label: t("Ø beider Seiten"), digits: 2 })}</div><div class="sub">${t("K/D, {k} Kills, {d} Tode", { k: sd[s].kills, d: sd[s].deaths })}</div></div>`).join("")}</div>
         <div class="card-head" style="margin-top:20px"><h3>${t("Gegen welche Agenten")}</h3><span class="hint">${t("deine Kills : deine Tode")}</span></div><div class="duels">${agents}</div></div>
     </div>
     <div class="grid g3 mt">
       <div class="card" data-a>${cardHead(t("Todes-Karte"), "", `<label class="select"><span>${t("Map")}</span><select id="dm-map">${d.maps.map((m) => `<option value="${esc(m.id)}" ${m.id === S.deathMap ? "selected" : ""}>${esc(m.name)} (${m.deaths.length})</option>`).join("")}</select></label>` + seg("dm-seg", [["deaths", t("Tode")], ["kills", t("Kills")], ["both", t("Beides")]], S.deathMode))}
         <div id="dm-wrap"></div>
-        <div class="foot"><span class="legend"><span><i style="background:var(--enemy)"></i>${t("Tod")}</span><span><i style="background:var(--ally)"></i>${t("Kill")}</span><span><i class="ring"></i>${t("Kopftreffer")}</span></span><span>${t("Tode: wo du gestorben bist. Kills: wo du beim Schuss standest.")}</span></div></div>
+        <div class="foot"><span class="legend"><span><i style="background:var(--enemy)"></i>${t("Tod")}</span><span><i style="background:var(--ally)"></i>${t("Kill")}</span><span><i class="ring"></i>${t("Kopftreffer")}</span>${d.pushes.known && S.side !== "attack" ? `<span><i class="ring push"></i>${t("Vorstoß als Verteidiger")}</span>` : ""}</span><span>${t("Tode: wo du gestorben bist. Kills: wo du beim Schuss standest.")}</span></div></div>
       <div class="card" data-a>${cardHead(t("Erzfeinde"), t("nur ohne Streamer-Modus"))}${nem ? `<table class="data"><thead><tr><th>${t("Spieler")}</th><th class="r">${t("Tötet dich")}</th><th class="r">${t("Du tötest")}</th></tr></thead><tbody>${nem}</tbody></table>` : `<div class="muted">${t("Noch niemand hat dich mehrfach erwischt, den ValoScope ohne Streamer-Modus gesehen hat.")}</div>`}</div>
     </div>`;
   const drawMap = () => { $("#dm-wrap").innerHTML = deathMap(d.maps.find((m) => m.id === S.deathMap), S.deathMode); bindTips($("#dm-wrap")); };
@@ -1242,6 +1246,7 @@ async function renderDeaths() {
   finishRender();
 }
 function bindDeaths(v) {
+  bindSide(v, renderDeaths);
   $("#d-match", v)?.addEventListener("change", (e) => { S.deathMatch = e.target.value; S.animate = true; renderDeaths(); });
   $("#d-all", v)?.addEventListener("click", () => { S.deathMatch = ""; S.animate = true; renderDeaths(); });
   $("#d-score", v)?.addEventListener("click", () => showMatch(S.deathMatch));
@@ -1349,7 +1354,7 @@ function utilEmpty(d) {
 }
 async function renderUtility() {
   clearTimeout(S.utilTimer);
-  const d = await api(`utility?queue=${encodeURIComponent(S.queue)}&limit=${Math.max(S.limit, 100)}&agent=${encodeURIComponent(S.utilAgent || "")}&match=${encodeURIComponent(S.utilMatch || "")}`);
+  const d = await api(`utility?queue=${encodeURIComponent(S.queue)}&limit=${Math.max(S.limit, 100)}&agent=${encodeURIComponent(S.utilAgent || "")}&match=${encodeURIComponent(S.utilMatch || "")}&side=${S.side}`);
   if (pageKey() !== "utility") return;
   S.utilCats = d.cat_names || {};
   const v = view();
@@ -1359,7 +1364,7 @@ async function renderUtility() {
   const opts = d.options || [];
   const mpick = opts.length ? `<div class="match-pick" data-a><label class="select"><span>${t("Match")}</span><select id="u-match"><option value="">${t("Alle Matches ({n})", { n: opts.filter((o) => o.ready).length })}</option>
     ${opts.map((o) => `<option value="${esc(o.match_id)}" ${o.match_id === S.utilMatch ? "selected" : ""} ${o.ready ? "" : "disabled"}>${esc(o.map)} ${o.score} ${won(o.won)}, ${o.kda}, ${timeAgo(o.start_ms)}${o.failed ? " – " + t("Replay nicht lesbar") : o.ready ? "" : " – " + t("wird ausgewertet")}</option>`).join("")}</select></label>
-    ${S.utilMatch ? `<button class="btn ghost" id="u-all">${t("Alle Matches")}</button><button class="btn ghost" id="u-score">${t("Scoreboard")}</button>` : ""}</div>` : "";
+    ${S.utilMatch ? `<button class="btn ghost" id="u-all">${t("Alle Matches")}</button><button class="btn ghost" id="u-score">${t("Scoreboard")}</button>` : ""}${sideSeg()}</div>` : "";
   if (d.empty || !d.summary) { v.innerHTML = progress + picker + mpick + utilEmpty(d); bindUtility(v, d); return finishRender(); }
   const s = d.summary, sm = s.smoke;
   const catRows = Object.entries(s.per_round).sort((a, b) => b[1] - a[1]);
@@ -1436,16 +1441,17 @@ function drawUtilMap(d) {
   const show = (i) => !S.utilHide.has(i.cat);
   if (d.detail) {
     const dt = d.detail, r = S.utilRound;
-    const items = dt.items.filter((i) => (i.ally || S.utilEnemy) && (!r || i.round === r - 1) && show(i));
+    const items = dt.items.filter((i) => (i.ally || S.utilEnemy) && (!r || i.round === r - 1) && (r || !S.side || i.side === (i.ally ? S.side : S.side === "attack" ? "defense" : "attack")) && show(i));
     const kills = S.utilKills ? dt.kills.filter((k) => !r || k.round === r - 1) : [];
     wrap.innerHTML = utilMap(dt.map, items, r ? kills : [], dt);
   } else {
     const m = d.overview.maps.find((x) => x.id === S.utilMap);
-    wrap.innerHTML = utilMap(m, m.items.filter(show).map((i) => ({ ...i, mine: true, ally: true })), [], { people: {} });
+    wrap.innerHTML = utilMap(m, m.items.filter((i) => show(i) && (!S.side || i.side === S.side)).map((i) => ({ ...i, mine: true, ally: true })), [], { people: {} });
   }
   bindTips(wrap);
 }
 function bindUtility(v, d) {
+  bindSide(v, renderUtility);
   $$("[data-agent]", v).forEach((b) => b.addEventListener("click", () => { S.utilAgent = b.dataset.agent; S.utilMatch = ""; S.utilRound = 0; S.animate = true; renderUtility(); }));
   $("#u-match", v)?.addEventListener("change", (e) => { S.utilMatch = e.target.value; S.utilRound = 0; S.animate = true; renderUtility(); });
   $("#u-all", v)?.addEventListener("click", () => { S.utilMatch = ""; S.utilRound = 0; S.animate = true; renderUtility(); });
@@ -1474,7 +1480,7 @@ function bindUtility(v, d) {
 
 // ================================================================== Analyse: Coach
 function insightCards(list, kind, title, emptyTxt) {
-  const items = list.map((i) => `<div class="insight ${kind}"><div class="i-title">${esc(i.title)}</div><div class="i-text">${esc(i.text)}</div></div>`).join("");
+  const items = list.map((i) => `<div class="insight ${kind}"><div class="i-title">${esc(i.title)} ${sideChip(i.side)}</div><div class="i-text">${esc(i.text)}</div></div>`).join("");
   return `<div class="card insights ${kind}" data-a>${cardHead(title)}${items || `<div class="muted">${emptyTxt}</div>`}</div>`;
 }
 const fv = (val, c) => (val === null || val === undefined ? "–" : fmt(val, c.dec) + c.unit);

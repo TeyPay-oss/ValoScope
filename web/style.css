@@ -876,3 +876,9 @@ svg.umap .ghost line { stroke: var(--better); stroke-width: .35; }
   #view table.players .rname { font-size: 13px; }
 }
 .stag.more { margin: 0; text-align: left; }
+.chip.side-attack { background: rgba(245, 211, 74, .14); color: var(--signal); }
+.chip.side-defense { background: rgba(69, 214, 196, .14); color: var(--ally); }
+.i-title .chip { font-weight: 500; margin-left: 4px; vertical-align: 1px; }
+.match-pick { flex-wrap: wrap; }
+.dmap circle.push { stroke: #fff; stroke-width: .5; }
+.legend i.ring.push { border-color: #fff; }

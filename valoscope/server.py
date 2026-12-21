@@ -85,6 +85,7 @@ def make_server(service, web_dir: str, config: dict, save_config, port: int = 0,
             u = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             try:
+                side = q.get("side", "") if q.get("side") in ("attack", "defense") else ""
                 if u.path == "/img":
                     return self._img(q.get("u", ""))
                 if u.path == "/api/status":
@@ -99,9 +100,9 @@ def make_server(service, web_dir: str, config: dict, save_config, port: int = 0,
                     return self._json(updater.check(force=q.get("force") == "1"))
                 if u.path == "/api/utility":
                     return self._json(service.utility(q.get("queue", "all"), int(q.get("limit", 50)),
-                                                      q.get("agent", ""), q.get("match", "")))
+                                                      q.get("agent", ""), q.get("match", ""), side))
                 if u.path == "/api/deaths":
-                    return self._json(service.deaths(q.get("queue", "all"), int(q.get("limit", 50)), q.get("match", "")))
+                    return self._json(service.deaths(q.get("queue", "all"), int(q.get("limit", 50)), q.get("match", ""), side))
                 if u.path == "/api/agent_help":
                     return self._json(service.agent_help())
                 if u.path == "/api/today":

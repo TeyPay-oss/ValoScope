@@ -605,6 +605,7 @@ class Service:
         finally:
             self.sync_info.update(running=False, last=now_ms(), new=new, found=found)
             self.log(f"History-Sync fertig: {new} neue Matches")
+            threading.Thread(target=self._prepare_halves, daemon=True, name="map-halves").start()
             try:
                 self.update_tasks()
             except Exception:
@@ -785,7 +786,7 @@ class Service:
                 out[uid] = code
         return out
 
-    def utility(self, queue: str = "all", limit: int = 50, agent_id: str = "", match_id: str = "") -> dict:
+    def utility(self, queue: str = "all", limit: int = 50, agent_id: str = "", match_id: str = "", side: str = "") -> dict:
         from .utility import CAT_LABEL, evaluate, summarize
         me = self.client.puuid
         idx = self.replay_index()
@@ -853,7 +854,7 @@ class Service:
             return dict(out, empty=True, reason="pending" if pending else "nomatch")
         # Ist ein Match gewählt, gelten Kennzahlen und Hinweise nur für dieses Match
         scope = [detail_ev] if detail_ev else evals
-        out["summary"] = summarize(scope, self.lang)
+        out["summary"] = summarize(scope, self.lang, side)
         for tip in out["summary"]["tips"]:      # Fähigkeits- und Map-Namen stehen erst hier fest
             sp = tip.pop("spot", None)
             if sp:
@@ -1047,7 +1048,25 @@ class Service:
         return found
 
     # ================================================================ Tode
-    def deaths(self, queue: str = "all", limit: int = 50, match_id: str = "") -> dict:
+    def map_lead(self, map_id: str, x, y):
+        """Map-Hälfte in Metern: positiv = näher am Spawn der Angreifer."""
+        if self.demo:       # erfundene Koordinaten: Angreifer kommen von links
+            return None if x is None else -x / 100
+        if not getattr(self, "_halves", None):
+            from .sides import Halves
+            self._halves = Halves(self.content, self.log)
+        return self._halves.lead(map_id, x, y)
+
+    def _prepare_halves(self) -> None:
+        """Map-Hälften im Hintergrund vorberechnen, damit Coach und Tode sofort da sind."""
+        try:
+            for r in self.db.q("SELECT DISTINCT m.map_id FROM matches m JOIN match_players mp USING(match_id) WHERE mp.puuid = ?",
+                               (self.client.puuid,)):
+                self.map_lead(r["map_id"], 0, 0)
+        except Exception:
+            self.log("Map-Hälften:\n" + traceback.format_exc())
+
+    def deaths(self, queue: str = "all", limit: int = 50, match_id: str = "", side: str = "") -> dict:
         from collections import Counter as _C
 
         from .deaths import attacking_team, extract_events, summarize, weapon_label
@@ -1081,7 +1100,7 @@ class Service:
         for r in rows:
             md = json.loads(zlib.decompress(r["raw"]))
             raws.append(md)
-            ev = extract_events(md, me)
+            ev = extract_events(md, me, self.map_lead, side)
             events["deaths"] += ev["deaths"]
             events["kills"] += ev["kills"]
             events["recv"].update(ev["recv"])
@@ -1142,7 +1161,7 @@ class Service:
                     if p["subject"] == me:
                         counts[(p.get("characterId") or "").lower()] += 1
             agent_id = max(counts, key=counts.get) if counts else ""
-        return build(raws, me, agent_id, self.content, self.lang)
+        return build(raws, me, agent_id, self.content, self.lang, self.map_lead)
 
     def _queues(self, me: str) -> list[dict]:
         return [{"id": r["queue"], "name": self.qn(r["queue"]), "n": r["n"]}
@@ -1448,6 +1467,23 @@ class Service:
             start = rows[-min(5, len(rows))]["start_ms"]
         return day_report(rows, rr, start, self.lang)
 
+    def _side_tip(self, match_id: str) -> str | None:
+        """Rat fürs nächste Match, wenn mehrere Tode an unnötigen Vorstößen oder Peeks nach dem Plant lagen."""
+        from .deaths import extract_events
+        from .sides import overpeek, pushed
+        row = self.db.one("SELECT raw FROM matches WHERE match_id = ?", (match_id,))
+        if not row or not row["raw"]:
+            return None
+        ev = extract_events(json.loads(zlib.decompress(row["raw"])), self.client.puuid, self.map_lead)
+        push, over = [d for d in ev["deaths"] if pushed(d)], [d for d in ev["deaths"] if overpeek(d)]
+        if len(push) >= 2 and len(push) >= len(over) and sum(1 for k in ev["kills"] if pushed(k)) < len(push):
+            return tr(self.lang, "{n}× bist du als Verteidiger vor dem Plant in der Hälfte der Angreifer gestorben. Lass sie "
+                                 "nächstes Mal zu dir kommen, die Zeit läuft für dich.", n=len(push))
+        if len(over) >= 2:
+            return tr(self.lang, "{n}× bist du im Angriff nach dem Plant gestorben, ohne in Unterzahl zu sein. Bleib dann in "
+                                 "Deckung und lass den Gegner zum Spike kommen.", n=len(over))
+        return None
+
     def recap(self, match_id: str = "") -> dict:
         from .insights import recap
         me = self.client.puuid
@@ -1473,6 +1509,12 @@ class Service:
         allmine = self.db.q(f"SELECT {cols} FROM match_players mp JOIN matches m USING(match_id)"
                             " WHERE mp.puuid = ? AND m.queue = ? AND m.completed = 1", (me, row["queue"]))
         out["fame"] = fame_for_match(row, allmine, self.lang)
+        try:
+            tip = self._side_tip(row["match_id"])
+            if tip:
+                out["tip"] = tip
+        except Exception:
+            self.log("Seiten-Hinweis fehlgeschlagen:\n" + traceback.format_exc())
         try:
             self.update_tasks()
             out["tasks"] = self._recap_tasks(row["match_id"])
