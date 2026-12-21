@@ -48,12 +48,12 @@ const SECTIONS = {
 };
 const S = {
   section: "live", sub: { profile: "overview", analysis: "coach" }, animate: true,
-  status: null, liveVersion: -1, lastSync: null, syncing: false,
+  status: null, liveVersion: -1, syncing: false,
   queue: "competitive", limit: 50, queues: [], statsCache: null,
   liveKey: null, liveSeen: new Set(),
   deathMatch: "", deathMap: null, deathMode: "deaths", deathChart: "dist",
   coachAgent: "", breakdown: "map", rrScope: "act", fameScope: "me", devMetric: "hs", side: "",
-  utilAgent: "", utilMatch: "", utilMap: null, utilRound: 0, utilEnemy: false, utilTimer: null,
+  utilAgent: "", utilMatch: "", utilMap: null, utilRound: 0, utilEnemy: false,
   utilHide: new Set(["move"]), utilKills: true,
 };
 const view = () => $("#view");
@@ -316,7 +316,7 @@ async function go(section, sub) {
     movePill();
   }
   view().classList.add("leaving");
-  await sleep(130);
+  await sleep(60);
   S.animate = true;
   await render();
   $("#main").scrollTop = 0;
@@ -407,10 +407,17 @@ async function pollStatus() {
     $("#f-sync").classList.toggle("spin", st.sync.running || S.syncing);
     if (!st.sync.running) S.syncing = false;
     if (st.live_version !== S.liveVersion) { S.liveVersion = st.live_version; if (S.section === "live") render(); }
-    if (st.sync.last !== S.lastSync) {
-      S.lastSync = st.sync.last; S.statsCache = null;
-      if (["profile", "analysis"].includes(S.section)) render();
+    // Neue Matches, RR oder Replays: die offene Seite lädt sich von selbst neu
+    const inMatch = st.state === "PREGAME" || st.state === "INGAME";
+    const progress = `${st.after_match}|${st.replays ? st.replays.total - st.replays.pending : ""}`;
+    if (S.dataVersion !== undefined) {
+      if (st.data_version !== S.dataVersion) {
+        S.statsCache = null;
+        if (["profile", "analysis"].includes(S.section) || (S.section === "live" && !inMatch)) render();
+      } else if (st.util_version !== S.utilVersion && pageKey() === "utility") { S.animate = false; render(); }
+      else if (progress !== S.progress && S.section === "live" && !inMatch) idleNote();
     }
+    S.dataVersion = st.data_version; S.utilVersion = st.util_version; S.progress = progress;
   } catch (e) {
     $("#conn").className = "conn"; $("#conn-text").textContent = t("Backend nicht erreichbar");
   }
@@ -471,17 +478,25 @@ function todayStrip(d) {
     ${d.hint ? `<div class="td-hint">${esc(d.hint)}</div>` : ""}</div>`;
 }
 
+function noteText(state) {
+  const st = S.status || {};
+  if (st.after_match === "wait") return [t("Match vorbei"), t("Dein letztes Match wird geladen und ausgewertet …"), true];
+  if (st.replays) return [t("Replays werden ausgewertet: {a} von {b}", { a: st.replays.total - st.replays.pending, b: st.replays.total }), "", true];
+  return state === "OFFLINE"
+    ? [t("Valorant läuft nicht"), t("Starte Valorant, ValoScope verbindet sich dann automatisch.")]
+    : [t("Gerade kein Match"), t("Sobald du in die Agentenauswahl kommst, erscheinen hier alle Spieler.")];
+}
+const noteHtml = (n) => `${n[2] ? '<span class="spin-dot"></span> ' : ""}<b>${n[0]}</b> ${n[1]}`;
+function idleNote() { const el = $("#idle-note"); if (el) el.innerHTML = noteHtml(noteText(S.status?.state)); }
 async function renderLive() {
   const d = await api("live");
   const v = view();
   if (d.state !== "PREGAME" && d.state !== "INGAME") {
     const [rc, day] = await Promise.all([api("recap").catch(() => ({ empty: true })), api("today").catch(() => null)]);
     if (S.section !== "live") return;
-    const note = d.state === "OFFLINE"
-      ? [t("Valorant läuft nicht"), t("Starte Valorant, ValoScope verbindet sich dann automatisch.")]
-      : [t("Gerade kein Match"), t("Sobald du in die Agentenauswahl kommst, erscheinen hier alle Spieler.")];
+    const note = noteText(d.state);
     v.innerHTML = rc.empty ? empty(note[0], note[1])
-      : `<div class="idle-note" data-a><b>${note[0]}</b> ${note[1]}</div>${todayStrip(day)}${recapView(rc)}`;
+      : `<div class="idle-note" id="idle-note" data-a>${noteHtml(note)}</div>${todayStrip(day)}${recapView(rc)}`;
     bindTips(v);
     if (!rc.empty) bindRecap(v, rc);
     return finishRender();
@@ -1353,13 +1368,11 @@ function utilEmpty(d) {
   return empty(t("Keine Replays für diese Auswahl"), t("Für die gewählten Filter gibt es kein Match mit Replay. Wähle einen anderen Agenten oder Modus.") + `<div class="faint mt-s">${how}</div>`);
 }
 async function renderUtility() {
-  clearTimeout(S.utilTimer);
   const d = await api(`utility?queue=${encodeURIComponent(S.queue)}&limit=${Math.max(S.limit, 100)}&agent=${encodeURIComponent(S.utilAgent || "")}&match=${encodeURIComponent(S.utilMatch || "")}&side=${S.side}`);
   if (pageKey() !== "utility") return;
   S.utilCats = d.cat_names || {};
   const v = view();
   const progress = d.pending ? `<div class="u-progress" data-a><div class="bar"><div style="width:${(100 * (d.total - d.pending)) / Math.max(1, d.total)}%"></div></div>${t("Replays werden ausgewertet: {a} von {b}", { a: d.total - d.pending, b: d.total })}</div>` : "";
-  if (d.pending) S.utilTimer = setTimeout(() => { if (pageKey() === "utility") { S.animate = false; renderUtility(); } }, 2500);
   const picker = (d.agents || []).length ? `<div class="agent-pick" data-a>${d.agents.map((a) => `<button class="apick ${a.id === d.agent_id ? "active" : ""}" data-agent="${esc(a.id)}" title="${esc(a.agent.name)}: ${t("{n} Matches mit Replay", { n: a.n })}">${agentIcon(a.agent, "sm")}<span>${esc(a.agent.name)}</span><small>${a.n}</small></button>`).join("")}</div>` : "";
   const opts = d.options || [];
   const mpick = opts.length ? `<div class="match-pick" data-a><label class="select"><span>${t("Match")}</span><select id="u-match"><option value="">${t("Alle Matches ({n})", { n: opts.filter((o) => o.ready).length })}</option>
@@ -1801,7 +1814,7 @@ async function setLanguage(lang) {
   applyStaticTexts();
   await pollStatus();
   view().classList.add("leaving");
-  await sleep(130);
+  await sleep(60);
   S.animate = true;
   await render();
   view().classList.remove("leaving");

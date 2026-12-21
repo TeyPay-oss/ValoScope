@@ -206,6 +206,8 @@ window.I18N = {
   "Später": ["Later", "Plus tard", "Позже"],
   "Automatisch nach Updates suchen": ["Check for updates automatically", "Rechercher les mises à jour automatiquement", "Автоматически проверять обновления"],
   "Fragt beim Start und danach alle 30 Minuten bei GitHub nach. Ist eine neue Version da, öffnet sich ein Fenster, aber nie während eines Matches. Installiert wird nur, wenn du es bestätigst.": ["Asks GitHub at startup and every 30 minutes after that. When there is a new version, a window opens, but never during a match. Nothing is installed unless you confirm it.", "Interroge GitHub au démarrage puis toutes les 30 minutes. Si une nouvelle version existe, une fenêtre s'ouvre, mais jamais pendant un match. Rien n'est installé sans ta confirmation.", "Проверяет GitHub при запуске и затем каждые 30 минут. Если есть новая версия, открывается окно, но никогда во время матча. Установка только после твоего подтверждения."],
+  "Match vorbei": ["Match over", "Match terminé", "Матч окончен"],
+  "Dein letztes Match wird geladen und ausgewertet …": ["Loading and analyzing your last match …", "Chargement et analyse de ton dernier match …", "Последний матч загружается и анализируется …"],
   "Backend nicht erreichbar": ["Backend not reachable", "Backend injoignable", "Бэкенд недоступен"],
   "besser": ["better", "mieux", "лучше"],
   "schlechter": ["worse", "moins bien", "хуже"],

@@ -76,7 +76,7 @@ Layout: **Live** · **Stats** (Overview, Matches, Teammates, Hall of Fame) · **
 - Filter to a single match with a round timeline: when you killed and died, by whom, with which weapon, headshot and distance. Also reachable via "How did I die?" in the scoreboard.
 
 **Utility** (from replay files, e.g. smokes)
-- Reads the replays (`.vrf`) you download in Valorant under Career → Match. Default folder: `%LOCALAPPDATA%\VALORANT\Saved\Demos`, changeable in settings. Each file is analysed once in the background (a few seconds) and cached.
+- Reads the replays (`.vrf`) you download in Valorant under Career → Match. Default folder: `%LOCALAPPDATA%\VALORANT\Saved\Demos`, changeable in settings. New files are picked up on their own, even if the page is closed, and analysing pauses during a match. Each file is analysed once in the background (a few seconds) and cached.
 - Linked to the match via the match ID in the replay header – also for replays you download days later
 - Detects every ability with time, position and duration, including buy-phase setups: smokes, walls, flashes and concussions, recon, mollies, traps, heals, ultimates. The mapping of game objects has been checked on real replays for 20+ agents; the real ability names from the game data are shown. Where the replay only knows where an ability was thrown from (e.g. flashes, drones), the tooltip says so. The caster is identified through their ability object, which also works for mirror picks (e.g. Miks on both teams).
 - Smokes are rated using the player positions from every kill in Riot's match data: between the teams, too close to your own team (gives the enemy space) or deep in enemy space; blocked sightlines, kills and deaths through the smoke, duels won nearby, timing relative to the round's first kill, post-plant
@@ -132,7 +132,7 @@ On first start Windows may show "Windows protected your PC" because the file isn
 
 ### Data
 
-Everything lives in `%APPDATA%\ValoScope\`: `valoscope.sqlite` (your matches, RR history, encounters, replay analyses), `config.json` (settings), `valoscope.log` (log for troubleshooting) and `cache\` (game data and images from valorant-api.com). Nothing is uploaded anywhere. The app syncs automatically about 45 seconds after each match. Riot only provides limited history – the longer ValoScope runs, the more complete your database gets.
+Everything lives in `%APPDATA%\ValoScope\`: `valoscope.sqlite` (your matches, RR history, encounters, replay analyses), `config.json` (settings), `valoscope.log` (log for troubleshooting) and `cache\` (game data and images from valorant-api.com). Nothing is uploaded anywhere. After every match the app asks right away and then every few seconds until Riot provides the data. Recap, statistics and analysis then refresh on their own; the RR follows as soon as it is available. Riot only provides limited history – the longer ValoScope runs, the more complete your database gets.
 
 ### Fair play and privacy
 
@@ -302,7 +302,7 @@ Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler, Ruhmeshalle)
 - Filter auf ein einzelnes Match mit Runden-Zeitstrahl: wann du in jeder Runde getötet hast und gestorben bist, durch wen, mit welcher Waffe, Kopftreffer und Distanz. Direkt erreichbar über „Wie bin ich gestorben?“ im Scoreboard.
 
 **Utility** (aus Replay-Dateien, z. B. Smokes)
-- Liest die Replays (`.vrf`), die du in Valorant unter Karriere → Match herunterlädst. Standardordner: `%LOCALAPPDATA%\VALORANT\Saved\Demos`, in den Einstellungen änderbar. Jede Datei wird einmal im Hintergrund ausgewertet (ein paar Sekunden) und gecacht.
+- Liest die Replays (`.vrf`), die du in Valorant unter Karriere → Match herunterlädst. Standardordner: `%LOCALAPPDATA%\VALORANT\Saved\Demos`, in den Einstellungen änderbar. Neue Dateien werden von selbst erkannt, auch wenn die Seite zu ist, und im Match pausiert die Auswertung. Jede Datei wird einmal im Hintergrund ausgewertet (ein paar Sekunden) und gecacht.
 - Verknüpfung mit dem Match über die Match-ID im Replay-Kopf, also auch für Replays, die du erst Tage später lädst
 - Erkennt jede Fähigkeit mit Zeitpunkt, Position und Standzeit, auch Setups aus der Kaufphase. Die Zuordnung der Spielobjekte ist für über 20 Agenten an echten Replays geprüft; angezeigt werden die echten Fähigkeitsnamen aus den Spieldaten. Wo das Replay nur den Wurfort kennt (z. B. Flashes, Drohnen), steht das im Tooltip: Smokes, Wände, Flashes und Concussions, Aufklärung, Mollys, Fallen, Heilung, Ultimates. Der Werfer wird über sein Fähigkeiten-Objekt bestimmt, das funktioniert auch bei Spiegel-Picks (z. B. Miks in beiden Teams).
 - Smokes werden mit den Spielerpositionen aus jedem Kill der Riot-Matchdaten bewertet: zwischen den Teams, zu nah am eigenen Team (gibt dem Gegner Raum) oder tief beim Gegner; geblockte Sichtlinien, Kills und Tode durch den Smoke, gewonnene Duelle in seiner Nähe, Timing gegenüber dem ersten Kill der Runde, Post-Plant
@@ -372,7 +372,7 @@ Alles liegt unter `%APPDATA%\ValoScope\`:
 - `valoscope.log`: Log zur Fehlersuche
 - `cache\`: Agenten, Maps, Skins und Ränge von valorant-api.com (alle 3 Tage aktualisiert), `cache\img\` enthält die Rang-, Agenten- und Skin-Bilder
 
-Nach jedem Match synchronisiert die App automatisch, etwa 45 Sekunden nach Spielende. Riot liefert nur eine begrenzte Historie. Je länger ValoScope läuft, desto vollständiger wird deine Datenbank.
+Nach jedem Match fragt die App sofort und dann alle paar Sekunden nach, bis Riot die Daten bereitstellt. Rückblick, Statistik und Analyse aktualisieren sich danach von selbst, das RR folgt, sobald es da ist. Riot liefert nur eine begrenzte Historie. Je länger ValoScope läuft, desto vollständiger wird deine Datenbank.
 
 ### Wie es funktioniert
 

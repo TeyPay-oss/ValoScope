@@ -2,6 +2,7 @@
 eigene Match-History und berechnet Statistiken."""
 from __future__ import annotations
 
+import functools
 import json
 import threading
 import time
@@ -37,7 +38,36 @@ def now_ms() -> int:
     return int(time.time() * 1000)
 
 
+PAGE_CACHE = 24        # so viele fertige Seiten bleiben im Speicher
 RECENT_MATCHES = 50   # so viele Matches lädt der normale Sync (nach jedem Match und per Knopf)
+
+def cached_page(fn):
+    """Fertige Seite im Speicher behalten, bis sich Matches, RR oder Replays ändern. So ist ein Tab sofort da,
+    und der Hintergrund-Thread kann die Seiten nach einem Match schon vorher berechnen (siehe _warm)."""
+    name = fn.__name__
+
+    @functools.wraps(fn)
+    def wrap(self, *args):
+        key = (name, args, self.lang)
+        with self._page_guard:
+            lock = self._page_locks.setdefault(key, threading.Lock())
+            if name != "deaths" or not args[2:3] or not args[2]:     # einzelne Matches nicht vorberechnen
+                self._page_args[name] = args
+        with lock:      # gleiche Anfrage nicht doppelt rechnen
+            version = self._page_version(name)
+            hit = self._pages.get(key)
+            if hit and hit[0] == version:
+                return hit[1]
+            out = fn(self, *args)
+            if not (out.get("empty") and not self.client.puuid) and not out.get("pending"):
+                with self._page_guard:
+                    self._pages.pop(key, None)
+                    self._pages[key] = (version, out)
+                    while len(self._pages) > PAGE_CACHE:
+                        self._pages.pop(next(iter(self._pages)))
+            return out
+    return wrap
+
 
 class Service:
     def __init__(self, client, content: Content, db: DB, config: dict, log=print, demo=False):
@@ -56,6 +86,21 @@ class Service:
         self._mmr_cache: dict[str, tuple[float, dict]] = {}
         self.sync_info = {"running": False, "last": None, "new": 0, "history_offset": 0}
         self._stop = threading.Event()
+        # Versionen: steigen, sobald es neue Daten gibt. Die Oberfläche lädt dann von selbst neu.
+        self.data_version = 0       # Matches, RR, Aufgaben
+        self.util_version = 0       # ausgewertete Replays
+        self.after_match = ""       # "wait": Details des letzten Matches fehlen noch
+        self._played = ("", "")     # (Match-ID, Modus) des laufenden Matches
+        self._finishing: set[str] = set()
+        self._page_guard = threading.Lock()
+        self._page_locks: dict = {}
+        self._pages: dict = {}
+        # Startwerte = Voreinstellung der Oberfläche; danach die zuletzt benutzten Filter
+        self._page_args = {"stats": ("competitive", 50), "coach": ("", "competitive", 100),
+                           "deaths": ("competitive", 50, "", ""), "utility": ("competitive", 100, "", "", "")}
+        self._ev_cache: dict = {}
+        self._util_urgent = 0.0     # bis dahin auch während eines Matches auswerten (Utility-Seite ist offen)
+        self._util_tries: dict[str, int] = {}
         self.content.ui_lang = self.lang
 
     @property
@@ -76,6 +121,8 @@ class Service:
                 except Exception:
                     self.log("Konnte Inhalte in neuer Sprache nicht laden:\n" + traceback.format_exc())
             self._live_key = None
+            self._pages.clear()
+            self.data_version += 1
         threading.Thread(target=work, daemon=True).start()
 
     def qn(self, queue_id: str) -> str:
@@ -84,6 +131,7 @@ class Service:
     # ================================================================ Loop
     def start(self) -> None:
         threading.Thread(target=self._loop, daemon=True, name="poll").start()
+        threading.Thread(target=self._background, daemon=True, name="background").start()
 
     def _loop(self) -> None:
         last_state = None
@@ -94,15 +142,16 @@ class Service:
                     self.client.connect()
                     self.content.load_acts(self.client.content())
                     self.status_msg = "Verbunden"
+                    self.data_version += 1
                     self.sync_history_async()
                 state, priv = self.client.game_state()
                 self.state = state
                 if state != last_state:
                     self.log(f"Status: {last_state} -> {state}")
-                    if last_state == "INGAME" and state == "MENUS":
-                        # Match vorbei: kurz warten, bis Riot die Details bereitstellt
-                        threading.Timer(45, self.sync_history_async).start()
                     last_state = state
+                if state != "INGAME" and self._played[0]:
+                    self._finish_match_async(*self._played)
+                    self._played = ("", "")
                 if state in ("PREGAME", "INGAME"):
                     self._update_live(state)
                 elif self.live.get("state") != state:
@@ -122,11 +171,110 @@ class Service:
                 self.log("Fehler im Poll-Loop:\n" + traceback.format_exc())
             self._stop.wait(2)
 
+    # ================================================================ Nach dem Match
+    def _finish_match_async(self, match_id: str, queue: str) -> None:
+        with self._lock:
+            if match_id in self._finishing:
+                return
+            self._finishing.add(match_id)
+        threading.Thread(target=self._finish_match, args=(match_id, queue), daemon=True, name="after-match").start()
+
+    def _finish_match(self, match_id: str, queue: str) -> None:
+        """Fragt Riot so lange nach dem Match, bis es da ist: erst alle 3 s, später seltener. Danach das RR."""
+        start = time.time()
+        limit = 900 if queue else 120       # ohne Modus: Schießstand oder eigenes Spiel, oft ohne Match-Details
+        try:
+            if self.db.has_match(match_id):
+                return
+            self.after_match = "wait"
+            saved = False
+            while not saved and time.time() - start < limit and not self._stop.is_set():
+                age = time.time() - start
+                try:
+                    md = self.client.match_details(match_id) if self.client.connected else None
+                except RiotNotRunning:
+                    md = None
+                info = (md or {}).get("matchInfo")
+                if info and (info.get("isCompleted") or age > 60):
+                    self.db.save_match(parse_match(md), md)
+                    saved = True
+                    self.after_match = ""
+                    self.log(f"Match geladen, {age:.0f} s nach dem Ende")
+                    self._new_data()
+                    break
+                self._stop.wait(3 if age < 60 else 8 if age < 300 else 30)
+            self.after_match = ""
+            if not saved:
+                self.log("Match-Details kamen nicht, der nächste Sync versucht es erneut")
+            elif queue == "competitive":
+                rr_start = time.time()
+                while time.time() - rr_start < 180 and not self._stop.is_set():
+                    try:
+                        upd = (self.client.competitive_updates(self.client.puuid, 0, 5) or {}).get("Matches", [])
+                    except RiotNotRunning:
+                        upd = []
+                    if any(u.get("MatchID") == match_id for u in upd):
+                        if self.db.save_rr(self.client.puuid, upd):
+                            self._new_data()
+                        break
+                    self._stop.wait(4)
+        except Exception:
+            self.log("Fehler nach dem Match:\n" + traceback.format_exc())
+        finally:
+            self.after_match = ""
+            with self._lock:
+                self._finishing.discard(match_id)
+
+    def _new_data(self) -> None:
+        """Neue Matches oder RR: Aufgaben abrechnen, dann der Oberfläche Bescheid geben."""
+        try:
+            self.update_tasks()
+        except Exception:
+            self.log("Fehler bei den Aufgaben:\n" + traceback.format_exc())
+        self.data_version += 1
+
+    # ================================================================ Hintergrund
+    def _background(self) -> None:
+        """Wertet neue Replays aus und berechnet die Seiten vor, damit sie beim Öffnen schon fertig sind."""
+        warmed = None
+        while not self._stop.is_set():
+            try:
+                if self.client.puuid:
+                    self._start_util_worker(fresh=True)
+                    version = (self.data_version, self.util_version, self.lang)
+                    if version != warmed and self.state != "INGAME" and not self.sync_info["running"]:
+                        self._warm()
+                        warmed = version
+            except Exception:
+                self.log("Fehler im Hintergrund:\n" + traceback.format_exc())
+            for _ in range(8):      # alle 8 s nach neuen Replays sehen, auf neue Matches sofort reagieren
+                if self._stop.wait(1) or (warmed and warmed[0] != self.data_version):
+                    break
+
+    def _warm(self) -> None:
+        t0 = time.time()
+        if self.data_version:
+            self._prepare_halves()
+        busy = self._util_pending()
+        for name in ("stats", "coach", "deaths", "utility"):
+            if self.state == "INGAME" or (name == "utility" and busy):
+                continue
+            getattr(self, name)(*self._page_args[name])
+        if time.time() - t0 > 0.5:
+            self.log(f"Seiten vorbereitet in {time.time() - t0:.1f} s")
+
+    def _page_version(self, name: str) -> tuple:
+        return (self.data_version, self.util_version) if name == "utility" else (self.data_version,)
+
     # ================================================================ Live-Match
     def _update_live(self, state: str) -> None:
         match = self.client.pregame_match() if state == "PREGAME" else self.client.coregame_match()
         if not match:
+            if state == "INGAME" and self._played[0]:      # schon auf der Ergebnisseite: gleich nachfragen
+                self._finish_match_async(*self._played)
             return
+        if state == "INGAME":
+            self._played = (match["MatchID"], (match.get("MatchmakingData") or {}).get("QueueID", ""))
         key = (state, match["ID"] if state == "PREGAME" else match["MatchID"])
         if key == self._live_key:
             if state == "PREGAME":  # Agentenauswahl ändert sich laufend
@@ -573,6 +721,7 @@ class Service:
             return
         self.sync_info.update(running=True, older=older, error=None)
         new = found = 0
+        rr_new = False
         try:
             me = self.client.puuid
             # Normal: die letzten RECENT_MATCHES; "ältere": je 20 weitere ab dem bisherigen Stand.
@@ -590,7 +739,7 @@ class Service:
                             self.db.save_match(parse_match(md), md)
                             new += 1
                 upd = (self.client.competitive_updates(me, a, b) or {}).get("Matches", [])
-                self.db.save_rr(me, upd)
+                rr_new = self.db.save_rr(me, upd) or rr_new
                 if len(hist) < b - a:      # Ende der Historie erreicht
                     break
             if older:
@@ -605,13 +754,11 @@ class Service:
         finally:
             self.sync_info.update(running=False, last=now_ms(), new=new, found=found)
             self.log(f"History-Sync fertig: {new} neue Matches")
-            threading.Thread(target=self._prepare_halves, daemon=True, name="map-halves").start()
-            try:
-                self.update_tasks()
-            except Exception:
-                self.log("Fehler bei den Aufgaben:\n" + traceback.format_exc())
+            if new or rr_new:
+                self._new_data()
 
     # ================================================================ Statistiken
+    @cached_page
     def stats(self, queue: str = "all", limit: int = 50) -> dict:
         me = self.client.puuid
         if not me:
@@ -688,11 +835,12 @@ class Service:
         }
 
     # ================================================================ Replays (.vrf)
-    def replay_index(self) -> dict:
+    def replay_index(self, fresh: bool = False) -> dict:
         """match_id -> Replay-Info aus dem Valorant-Demos-Ordner (gecacht, 30 s)."""
         from .replay import scan
         now = time.time()
-        if not hasattr(self, "_replays") or now - self._replays[0] > 30:
+        if fresh or not hasattr(self, "_replays") or now - self._replays[0] > 30:
+            before = set(self._replays[1]) if hasattr(self, "_replays") else None
             if self.demo:
                 from .mock import demo_replay_index
                 idx = demo_replay_index(self.db)
@@ -700,6 +848,8 @@ class Service:
                 folder = self.config.get("replay_folder") or None
                 idx = {r["match_id"]: r for r in scan(folder)}
             self._replays = (now, idx)
+            if before is not None and before != set(idx):
+                self.data_version += 1      # Matchliste zeigt, wozu es ein Replay gibt
         return self._replays[1]
 
     # ================================================================ Utility aus Replays
@@ -707,10 +857,12 @@ class Service:
         from .utility import VERSION
         out = []
         for mid, r in self.replay_index().items():
-            row = self.db.replay_util(mid) if not self.demo else None
+            row = self.db.replay_state(mid) if not self.demo else None
             if self.demo:
                 if not self.db.one("SELECT 1 AS x FROM replay_util WHERE match_id=?", (mid,)):
                     out.append(r)
+            elif time.time() - r["mtime"] < 4:
+                continue        # wird vielleicht noch heruntergeladen
             elif not row or row["version"] != VERSION or abs((row["mtime"] or 0) - r["mtime"]) > 1:
                 out.append(r)
         return out
@@ -742,9 +894,15 @@ class Service:
         except Exception:
             self.log("Smoke-Kanten fehlgeschlagen:\n" + traceback.format_exc())
 
-    def _start_util_worker(self) -> None:
+    def _util_pending(self) -> int:
+        """Replays, die gerade noch ausgewertet werden."""
+        th, prog = getattr(self, "_util_thread", None), getattr(self, "_util_progress", None)
+        return prog["total"] - prog["done"] if prog and th and th.is_alive() else 0
+
+    def _start_util_worker(self, fresh: bool = False) -> None:
         if getattr(self, "_util_thread", None) and self._util_thread.is_alive():
             return
+        self.replay_index(fresh)
         todo = self._util_missing()
         if not todo:
             return
@@ -754,6 +912,9 @@ class Service:
             from .utility import TRAPPERS, VERSION, extract
             for r in sorted(todo, key=lambda x: x.get("recorded_at", ""), reverse=True):
                 self._util_progress["current"] = r["match_id"]
+                # Auswerten kostet Rechenzeit: im Match pausieren, außer die Utility-Seite ist offen
+                while self.state == "INGAME" and not self.demo and time.time() > self._util_urgent and not self._stop.is_set():
+                    self._stop.wait(2)
                 try:
                     if self.demo:
                         from .mock import demo_replay
@@ -767,14 +928,21 @@ class Service:
                         data = old["data"] if same else extract(r["path"])
                     self._smoke_edges(data)
                     self.db.save_replay_util(r["match_id"], VERSION, r.get("path", ""), r.get("mtime", 0), data)
+                except OSError as e:        # Datei noch gesperrt oder gerade gelöscht: später noch einmal
+                    n = self._util_tries[r["match_id"]] = self._util_tries.get(r["match_id"], 0) + 1
+                    self.log(f"Replay nicht lesbar (Versuch {n}): {e}")
+                    if n >= 5:
+                        self.db.save_replay_util(r["match_id"], VERSION, r.get("path", ""), r.get("mtime", 0), None)
                 except Exception:
                     self.log("Replay-Analyse fehlgeschlagen: " + r.get("path", r["match_id"]) + "\n" + traceback.format_exc())
                     self.db.save_replay_util(r["match_id"], VERSION, r.get("path", ""), r.get("mtime", 0), None)
                 self._util_progress["done"] += 1
+                self.util_version += 1
             self._util_progress["current"] = ""
 
         self._util_thread = threading.Thread(target=work, daemon=True, name="replay-util")
         self._util_thread.start()
+        self.util_version += 1      # Fortschritt anzeigen
 
     def _agent_codes(self) -> dict:
         from .utility import CODENAMES
@@ -786,6 +954,7 @@ class Service:
                 out[uid] = code
         return out
 
+    @cached_page
     def utility(self, queue: str = "all", limit: int = 50, agent_id: str = "", match_id: str = "", side: str = "") -> dict:
         from .utility import CAT_LABEL, evaluate, summarize
         me = self.client.puuid
@@ -794,9 +963,9 @@ class Service:
         if not me:
             return dict(base, empty=True, reason="nodata")
         self._start_util_worker()
-        prog = getattr(self, "_util_progress", None)
-        pending = prog["total"] - prog["done"] if prog and getattr(self, "_util_thread", None) and \
-            self._util_thread.is_alive() else 0
+        prog, pending = getattr(self, "_util_progress", None), self._util_pending()
+        if pending:
+            self._util_urgent = time.time() + 30
         base.update(pending=pending, total=prog["total"] if prog else 0)
         if not idx:
             return dict(base, empty=True, reason="noreplays")
@@ -806,7 +975,7 @@ class Service:
         if queue != "all":
             where += " AND m.queue=?"
             args.append(queue)
-        rows = self.db.q(f"SELECT m.match_id, m.raw, m.map_id, m.start_ms, m.queue, m.score_red, m.score_blue,"
+        rows = self.db.q(f"SELECT m.match_id, m.map_id, m.start_ms, m.queue, m.score_red, m.score_blue,"
                          f" mp.agent, mp.team, mp.won, mp.kills, mp.deaths, mp.assists FROM match_players mp"
                          f" JOIN matches m USING(match_id) WHERE {where} ORDER BY m.start_ms DESC LIMIT ?",
                          args + [limit])
@@ -825,22 +994,28 @@ class Service:
         for r in rows:
             if (r["agent"] or "").lower() != agent_id:
                 continue
-            cached = self.db.replay_util(r["match_id"])
+            cached = self.db.replay_state(r["match_id"])
             mine = r["score_red"] if r["team"] == "Red" else r["score_blue"]
             theirs = r["score_blue"] if r["team"] == "Red" else r["score_red"]
             opt = {"match_id": r["match_id"], "map": self.content.map(r["map_id"])["name"], "score": f"{mine}:{theirs}",
                    "won": bool(r["won"]), "kda": f"{r['kills']}/{r['deaths']}/{r['assists']}",
-                   "start_ms": r["start_ms"], "queue": self.qn(r["queue"]), "ready": bool(cached and cached["data"]),
-                   "failed": bool(cached and not cached["data"])}
+                   "start_ms": r["start_ms"], "queue": self.qn(r["queue"]), "ready": bool(cached and cached["ok"]),
+                   "failed": bool(cached and not cached["ok"])}
             options.append(opt)
             if not opt["ready"]:
                 continue
-            md = json.loads(zlib.decompress(r["raw"]))
-            try:
-                ev = evaluate(cached["data"], md, me, codes)
-            except Exception:
-                self.log("Utility-Bewertung fehlgeschlagen: " + r["match_id"] + "\n" + traceback.format_exc())
-                continue
+            md, ekey = None, (me, r["match_id"], cached["version"], cached["mtime"])
+            ev = self._ev_cache.get(ekey)       # bewertete Matches ändern sich nicht mehr
+            if ev is None or r["match_id"] == match_id:
+                md = self._get_match(r["match_id"])
+            if ev is None:
+                try:
+                    ev = evaluate(self.db.replay_util(r["match_id"])["data"], md, me, codes)
+                except Exception:
+                    self.log("Utility-Bewertung fehlgeschlagen: " + r["match_id"] + "\n" + traceback.format_exc())
+                    continue
+                if codes and len(self._ev_cache) < 200:
+                    self._ev_cache[ekey] = ev
             if not ev:
                 continue
             evals.append(ev)
@@ -1066,6 +1241,7 @@ class Service:
         except Exception:
             self.log("Map-Hälften:\n" + traceback.format_exc())
 
+    @cached_page
     def deaths(self, queue: str = "all", limit: int = 50, match_id: str = "", side: str = "") -> dict:
         from collections import Counter as _C
 
@@ -1143,6 +1319,7 @@ class Service:
         return out
 
     # ================================================================ Agenten-Coach
+    @cached_page
     def coach(self, agent_id: str = "", queue: str = "all", limit: int = 100) -> dict:
         from .coach import build
         me = self.client.puuid
@@ -1358,6 +1535,7 @@ class Service:
             self.db._exec("UPDATE tasks SET status = 'skipped', finished_ms = ? WHERE id = ? AND puuid = ? AND status = 'active'",
                           (now_ms(), task_id, self.client.puuid))
         self.update_tasks()
+        self.data_version += 1
         return {"ok": True}
 
     def _task_view(self, t: dict, rows: list[dict]) -> dict:
@@ -1589,9 +1767,12 @@ class Service:
         return None
 
     def status(self) -> dict:
+        prog, pending = getattr(self, "_util_progress", None), self._util_pending()
         return {"state": self.state, "message": tr(self.lang, self.status_msg), "demo": self.demo,
                 "me_name": self._resolve_me_name(),
                 "puuid": self.client.puuid, "live_version": self.live_version,
+                "data_version": self.data_version, "util_version": self.util_version, "after_match": self.after_match,
+                "replays": {"pending": pending, "total": prog["total"]} if pending else None,
                 "sync": self.sync_info, "act": self.content.act_label(self.content.current_act)}
 
     def live_snapshot(self) -> dict:

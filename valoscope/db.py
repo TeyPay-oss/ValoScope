@@ -109,7 +109,12 @@ class DB:
                 [[m["match_id"] if c == "match_id" else p[c] for c in PLAYER_COLS]
                  for p in parsed["players"]])
 
-    def save_rr(self, puuid: str, updates: list[dict]) -> None:
+    def save_rr(self, puuid: str, updates: list[dict]) -> bool:
+        """Speichert RR-Änderungen. True, wenn etwas Neues dabei war."""
+        def seen():
+            return {(r["match_id"], r["tier_after"], r["rr_after"], r["rr_earned"]) for r in
+                    self.q("SELECT match_id, tier_after, rr_after, rr_earned FROM rr_updates WHERE puuid=?", (puuid,))}
+        before = seen()
         with self.lock, self.conn:
             self.conn.executemany(
                 "INSERT OR REPLACE INTO rr_updates VALUES (?,?,?,?,?,?,?,?,?,?,?)",
@@ -117,6 +122,7 @@ class DB:
                   u.get("SeasonID", ""), u.get("TierBeforeUpdate", 0), u.get("TierAfterUpdate", 0),
                   u.get("RankedRatingBeforeUpdate", 0), u.get("RankedRatingAfterUpdate", 0),
                   u.get("RankedRatingEarned", 0), u.get("AFKPenalty", 0)) for u in updates])
+        return seen() != before
 
     def mark_public(self, puuid: str, name: str, now_ms: int) -> None:
         with self.lock, self.conn:
@@ -138,6 +144,10 @@ class DB:
         with self.lock, self.conn:
             self.conn.execute("INSERT OR REPLACE INTO predictions VALUES (?,?,?,?,?,?)",
                               (match_id, puuid, now_ms, queue, ally, json.dumps(factors)))
+
+    def replay_state(self, match_id: str):
+        """Wie replay_util, aber ohne die Daten zu entpacken."""
+        return self.one("SELECT version, mtime, data IS NOT NULL AS ok FROM replay_util WHERE match_id=?", (match_id,))
 
     def replay_util(self, match_id: str):
         row = self.one("SELECT version, mtime, data FROM replay_util WHERE match_id=?", (match_id,))

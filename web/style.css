@@ -645,6 +645,7 @@ svg.umap .u-wire:hover line:not(.hit) { stroke-width: .9; opacity: 1; }
 
 /* ---------------------------------------------------------------- Rückblick nach dem Match */
 .idle-note { color: var(--text-secondary); font-size: 14px; margin: 0 0 14px; padding: 10px 14px; border-left: 3px solid var(--slate-3); background: var(--slate-1); border-radius: 0 var(--radius) var(--radius) 0; }
+.idle-note .spin-dot { display: inline-block; vertical-align: -1px; margin-right: 6px; }
 .idle-note b { color: var(--text-primary); margin-right: 6px; }
 .recap-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .recap-result { font-family: var(--display); font-weight: 700; font-size: 40px; line-height: 1.1; margin: 4px 0 10px; display: flex; align-items: baseline; gap: 14px; }
