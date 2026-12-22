@@ -155,6 +155,8 @@ def make_server(service, web_dir: str, config: dict, save_config, port: int = 0,
                 if overlay is None:
                     return self._json({"mode": "browser"})
                 return self._json({"mode": "window", "open": overlay()})
+            if u.path == "/api/replay/show":
+                return self._json(service.show_replay(str(body.get("match_id") or "")))
             if u.path == "/api/diagnose":   # POST, damit nur die eigene Oberfläche das Log lesen kann
                 return self._json({"text": service.diagnose()})
             if u.path == "/api/task":

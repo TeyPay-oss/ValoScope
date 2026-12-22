@@ -14,6 +14,7 @@ import datetime
 import os
 import re
 import struct
+import subprocess
 
 MAGIC = 0x43F4EFDD
 EVENT_GROUPS = {
@@ -169,6 +170,15 @@ def scan(folder: str | None = None) -> list[dict]:
         except Exception:
             continue
     return out
+
+
+def show_in_folder(path: str) -> bool:
+    """Öffnet den Ordner im Explorer und markiert die Datei."""
+    if os.name != "nt" or not path or not os.path.isfile(path):
+        return False
+    # explorer verlangt genau diese Schreibweise; Anführungszeichen sind in Windows-Dateinamen nicht möglich
+    subprocess.Popen(f'explorer /select,"{os.path.normpath(path)}"')
+    return True
 
 
 if __name__ == "__main__":

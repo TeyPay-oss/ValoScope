@@ -1111,10 +1111,15 @@ async function renderPlay() {
     <div class="pb-ctl"><button class="btn" id="pb-prev" aria-label="${t("Vorheriges Ereignis")}">⏮</button><button class="btn primary" id="pb-play"></button><button class="btn" id="pb-next" aria-label="${t("Nächstes Ereignis")}">⏭</button>
       <span class="num" id="pb-time"></span><div class="seg" id="pb-speed">${seg}</div>
       ${d.util ? `<label class="pb-util"><input type="checkbox" id="pb-util" ${PB.util ? "checked" : ""}> ${t("Fähigkeiten")}</label>` : ""}
+      ${d.file ? `<button class="btn ghost" id="pb-file" title="${t("Öffnet den Ordner und markiert die Datei dieses Matches")}">${t("Replay-Datei zeigen")}</button>` : ""}
       <span class="faint pb-note">${d.util ? t("Blasse Punkte: letzte bekannte Position. Genaue Orte gibt es nur bei Kills, Plant, Defuse und geworfenen Fähigkeiten.") : t("Blasse Punkte: letzte bekannte Position. Genaue Orte gibt es nur bei Kills, Plant und Defuse.")}${d.util ? "" : " " + (d.replay ? t("Fähigkeiten erscheinen, sobald das Replay ausgewertet ist.") : t("Smokes und Fähigkeiten siehst du, wenn du das Replay in Valorant herunterlädst."))}</span></div></div>`;
   $$("#pb-speed button").forEach((b) => b.onclick = () => { PB.speed = +b.dataset.sp; $$("#pb-speed button").forEach((x) => x.classList.toggle("active", x === b)); });
   $("#pb-util")?.addEventListener("change", (e) => { PB.util = e.target.checked; pbDraw(); });
   $$(".pb-rounds button").forEach((b) => b.onclick = () => pbRound(+b.dataset.r, true));
+  $("#pb-file")?.addEventListener("click", async (e) => {
+    const b = e.currentTarget, r = await post("replay/show", { match_id: id });
+    if (!r.ok) { b.textContent = t("Datei nicht gefunden"); b.disabled = true; }
+  });
   $("#pb-play").onclick = pbToggle;
   $("#pb-prev").onclick = () => pbStep(-1);
   $("#pb-next").onclick = () => pbStep(1);

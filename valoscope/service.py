@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import json
+import os
 import threading
 import time
 import traceback
@@ -1080,6 +1081,11 @@ class Service:
             out["overview"] = self._utility_overview(evals, rows, agent_id)
         return out
 
+    def show_replay(self, match_id: str) -> dict:
+        from .replay import show_in_folder
+        # Pfad nur aus dem eigenen Index, nie aus der Anfrage
+        return {"ok": show_in_folder((self.replay_index(fresh=True).get(match_id) or {}).get("path") or "")}
+
     def playback(self, match_id: str) -> dict:
         """Runden eines eigenen Matches zum Abspielen auf der Minimap."""
         from .deaths import weapon_label
@@ -1116,7 +1122,8 @@ class Service:
                            "name": (p.get("gameName") if trusted else public.get(sub)) or None})
         info = md.get("matchInfo") or {}
         return {"match_id": match_id, "map": self._map_info(info.get("mapId")), "my_team": mine.get("teamId"), "players": people,
-                "rounds": rounds(md, items, weapon, attacking_team_safe, casts), "util": bool(items), "replay": match_id in self.replay_index()}
+                "rounds": rounds(md, items, weapon, attacking_team_safe, casts), "util": bool(items), "replay": match_id in self.replay_index(),
+                "file": os.path.isfile((self.replay_index().get(match_id) or {}).get("path") or "")}
 
     def _map_info(self, map_id):
         m = self.content.map(map_id)
