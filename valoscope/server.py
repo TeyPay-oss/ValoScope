@@ -94,6 +94,8 @@ def make_server(service, web_dir: str, config: dict, save_config, port: int = 0,
                     return self._json(service.live_snapshot())
                 if u.path == "/api/stats":
                     return self._json(service.stats(q.get("queue", "all"), int(q.get("limit", 50))))
+                if u.path == "/api/ask":
+                    return self._json(service.ask(q.get("q", ""), q.get("queue", "all"), int(q.get("limit", 50)), q.get("topic", "")))
                 if u.path == "/api/coach":
                     return self._json(service.coach(q.get("agent", ""), q.get("queue", "all"), int(q.get("limit", 100))))
                 if u.path == "/api/update":

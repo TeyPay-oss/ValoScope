@@ -960,3 +960,23 @@ button.cl-chip { border: 0; font: inherit; font-size: 14px; color: inherit; curs
 .pb-rounds { margin-top: 0; }
 .pb-map { width: min(calc(100vh - 330px), 58vw); }
 .i-text .link-btn { font-size: inherit; }
+
+/* ================================================================ Coach: Fragen */
+.ask { max-width: 860px; margin: 0 auto; }
+.ask-form { display: flex; gap: 10px; margin: 16px 0 6px; }
+.ask-form input { flex: 1; min-width: 0; background: var(--slate-1); border: 1px solid var(--slate-3); color: var(--text-primary); border-radius: 8px; padding: 12px 16px; font: inherit; font-size: 17px; }
+.ask-form input:focus { outline: 2px solid var(--signal); outline-offset: -1px; border-color: transparent; }
+.ask-form input::placeholder { color: var(--text-muted); }
+.ask-form .btn { padding: 0 22px; }
+.ask-err { min-height: 18px; color: var(--worse); font-size: 14px; }
+.ask-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.ask-chips .btn { font-weight: 500; font-size: 14px; }
+.ask-card { margin-top: 14px; }
+.ask-q { color: var(--text-secondary); overflow-wrap: anywhere; }
+.ask-seen { font-size: 13px; margin-top: 2px; }
+.ask-title { font-family: var(--display); font-size: 25px; font-weight: 700; line-height: 1.2; margin: 14px 0 10px; }
+.ask-line { margin: 0 0 8px; font-size: 15px; line-height: 1.5; }
+.ask-table { margin-top: 12px; }
+.ask-table tr.click { cursor: pointer; }
+.ask-table .link-btn { font-size: inherit; }
+.ask-foot { display: flex; justify-content: space-between; gap: 16px; margin-top: 14px; font-size: 13px; }

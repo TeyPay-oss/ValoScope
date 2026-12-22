@@ -24,7 +24,7 @@ ValoScope was built with AI. The idea, the direction, the testing in real matche
 
 ### Features
 
-Layout: **Live** · **Matches** (your match list; a click opens a match with Overview, Play, Deaths and Utility) · **Coach** (Tips, Deaths and Utility across all matches) · **Stats** (Overview, Teammates, Hall of Fame, Win chance) · overlay button · gear icon for settings. Mode and match filters apply to everything except a single opened match.
+Layout: **Live** · **Matches** (your match list; a click opens a match with Overview, Play, Deaths and Utility) · **Coach** (Tips, Deaths and Utility across all matches, plus Ask) · **Stats** (Overview, Teammates, Hall of Fame, Win chance) · overlay button · gear icon for settings. Mode and match filters apply to everything except a single opened match.
 
 **Live match** (agent select and in game)
 - Rank, RR, leaderboard position, peak rank with act, win rate in the current act
@@ -89,6 +89,11 @@ Layout: **Live** · **Matches** (your match list; a click opens a match with Ove
 - Tactical map per match with round filter: all smokes at real size, yours coloured by rating, kills with shot lines, optionally the enemy's utility. Plus a round timeline with each smoke's duration.
 - Tips like in the coach, per agent. With a single match selected, stats and tips apply to that match only.
 - Test without the app: `python -m valoscope.utility <file.vrf>` shows what was detected in a replay
+
+**Ask** (Coach → Ask)
+- Type a question such as "why do I lose on Haven?" or "who do I win most with?" and get an answer worked out from your saved matches. No AI, nothing leaves your PC.
+- 22 topics: maps, agents, aim, deaths, enemy agents, weapons, sides, clutches, rank, teammates, progress, tips and more. A map, agent, weapon, side or "last 20 matches" in the question works as a filter.
+- Small typos are tolerated. The answer always shows how the question was understood and offers other readings; unclear questions are not guessed.
 
 **Coach** (tips per agent)
 - Pick one of your agents and see what your data says: strengths, weaknesses and patterns as concrete tips
@@ -191,6 +196,7 @@ GitHub (updates) ─────┘          ▼
 | `content.py` | Agents, maps, ranks and images from valorant-api.com (cached) |
 | `analysis.py` | Metrics from match details (ADR, ACS, KAST, FK/FD, 3K+) |
 | `coach.py` | Agent coach with rule-based tips |
+| `ask.py` | Answers typed questions from your own matches, without AI (check: `python tests/ask_cases.py`) |
 | `deaths.py` | Death analysis (headshots, one-taps, weapons, distance, positions) |
 | `scout.py` | Scouting: profile from recent matches compared with the lobby |
 | `prediction.py` | Win chance from rank, momentum, act win rate and form |
@@ -252,7 +258,7 @@ ValoScope ist mit KI entstanden. Die Idee, die Richtung, das Testen in echten Ma
 
 ### Was es kann
 
-Aufbau: **Live** · **Matches** (deine Match-Liste; ein Klick öffnet ein Match mit Übersicht, Abspielen, Tode und Utility) · **Coach** (Tipps, Tode und Utility über alle Matches) · **Statistik** (Übersicht, Mitspieler, Ruhmeshalle, Siegchance) · Overlay-Knopf · Zahnrad für Einstellungen. Modus- und Match-Filter gelten überall außer in einem einzelnen geöffneten Match.
+Aufbau: **Live** · **Matches** (deine Match-Liste; ein Klick öffnet ein Match mit Übersicht, Abspielen, Tode und Utility) · **Coach** (Tipps, Tode und Utility über alle Matches, dazu Fragen) · **Statistik** (Übersicht, Mitspieler, Ruhmeshalle, Siegchance) · Overlay-Knopf · Zahnrad für Einstellungen. Modus- und Match-Filter gelten überall außer in einem einzelnen geöffneten Match.
 
 **Live-Match** (Agentenauswahl und laufendes Spiel)
 - Rang, RR, Leaderboard-Platz, Peak-Rang mit Act, Winrate im aktuellen Act
@@ -317,6 +323,11 @@ Aufbau: **Live** · **Matches** (deine Match-Liste; ein Klick öffnet ein Match 
 - Taktikkarte pro Match mit Rundenfilter: alle Smokes in echter Größe, deine farbig nach Bewertung, Kills mit Schusslinien, optional die Utility der Gegner. Dazu ein Runden-Zeitstrahl mit Standzeit jeder Smoke.
 - Hinweise wie im Coach, pro Agent. Ist ein einzelnes Match gewählt, gelten Kennzahlen und Hinweise nur für dieses Match.
 - Test ohne App: `python -m valoscope.utility <datei.vrf>` zeigt, was im Replay erkannt wurde
+
+**Fragen** (Coach → Fragen)
+- Tipp eine Frage ein, zum Beispiel „Warum verliere ich auf Haven?“ oder „Mit wem gewinne ich am meisten?“, und du bekommst eine Antwort, die aus deinen gespeicherten Matches berechnet ist. Ohne KI, nichts verlässt deinen PC.
+- 22 Themen: Maps, Agenten, Aim, Tode, gegnerische Agenten, Waffen, Seiten, Clutches, Rang, Mitspieler, Entwicklung, Tipps und mehr. Eine Map, ein Agent, eine Waffe, eine Seite oder „letzte 20 Matches“ in der Frage wirkt als Filter.
+- Kleine Tippfehler werden toleriert. Die Antwort zeigt immer, wie die Frage verstanden wurde, und bietet andere Deutungen an; bei unklaren Fragen wird nachgefragt statt geraten.
 
 **Coach** (Hinweise pro Agent)
 - Wähle einen deiner Agenten und sieh, was deine Daten auf ihm aussagen: Stärken, Schwächen und Auffälligkeiten als konkrete Hinweise
@@ -417,6 +428,7 @@ GitHub (Updates) ─────┘          ▼
 | `content.py` | Agenten, Maps, Ränge und Bilder von valorant-api.com (zwischengespeichert) |
 | `analysis.py` | Kennzahlen aus den Match-Details (ADR, ACS, KAST, FK/FD, 3K+) |
 | `coach.py` | Agenten-Coach mit regelbasierten Hinweisen |
+| `ask.py` | Beantwortet getippte Fragen aus den eigenen Matches, ohne KI (Prüfung: `python tests/ask_cases.py`) |
 | `deaths.py` | Todes-Analyse (Kopftreffer, One-Taps, Waffen, Distanz, Positionen) |
 | `scout.py` | Scouting: Profil aus den letzten Matches im Vergleich zur Lobby |
 | `prediction.py` | Siegchance aus Rang, Momentum, Act-Siegquote und Form |

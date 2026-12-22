@@ -1420,6 +1420,16 @@ class Service:
             agent_id = max(counts, key=counts.get) if counts else ""
         return build(raws, me, agent_id, self.content, self.lang, self.map_lead)
 
+    # ================================================================ Fragen
+    def ask(self, question: str, queue: str = "all", limit: int = 50, topic: str = "") -> dict:
+        from .ask import ask
+        return ask(self, question[:300], queue, limit, topic)
+
+    def raw_match(self, match_id: str) -> dict | None:
+        """Gespeicherte Rohdaten eines Matches, ohne bei Riot nachzufragen."""
+        r = self.db.one("SELECT raw FROM matches WHERE match_id = ? AND raw IS NOT NULL", (match_id,))
+        return json.loads(zlib.decompress(r["raw"])) if r else None
+
     def _queues(self, me: str) -> list[dict]:
         return [{"id": r["queue"], "name": self.qn(r["queue"]), "n": r["n"]}
                 for r in self.db.q("SELECT m.queue, COUNT(*) AS n FROM match_players mp JOIN matches m"

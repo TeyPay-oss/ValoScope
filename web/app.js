@@ -43,7 +43,7 @@ const EMPTY_ICON = `<svg width="56" height="56" viewBox="0 0 24 24" fill="none" 
 const SECTIONS = {
   live: {},
   matches: {},      // Liste; mit geöffnetem Match stehen hier dessen Reiter (MATCH_TABS)
-  analysis: { subs: [["coach", "Tipps"], ["deaths", "Tode"], ["utility", "Utility"]] },
+  analysis: { subs: [["coach", "Tipps"], ["deaths", "Tode"], ["utility", "Utility"], ["ask", "Fragen"]] },
   profile: { subs: [["overview", "Übersicht"], ["mates", "Mitspieler"], ["fame", "Ruhmeshalle"], ["predictions", "Siegchance"]] },
   settings: {},
 };
@@ -54,6 +54,7 @@ const S = {
   queue: "competitive", limit: 50, queues: [], statsCache: null,
   liveKey: null, liveSeen: new Set(),
   deathMatch: "", deathMap: null, deathMode: "deaths", deathChart: "dist",
+  asks: [],
   coachAgent: "", breakdown: "map", rrScope: "act", fameScope: "me", devMetric: "hs", side: "",
   utilAgent: "", utilMatch: "", utilMap: null, utilRound: 0, utilEnemy: false,
   utilHide: new Set(["move"]), utilKills: true,
@@ -375,7 +376,7 @@ async function go(section, sub) {
 async function render() {
   if (!S.animate) view().classList.remove("anim");
   S.deathMatch = S.utilMatch = inMatchPage() ? S.match : "";
-  const fn = { "m-summary": renderMatch, "m-play": renderPlay, "m-deaths": renderDeaths, "m-utility": renderUtility, live: renderLive, overview: renderOverview, matches: renderMatches, mates: renderMates, fame: renderFame, coach: renderCoach, deaths: renderDeaths, utility: renderUtility, predictions: renderPredictions, settings: renderSettings }[pageKey()];
+  const fn = { "m-summary": renderMatch, "m-play": renderPlay, "m-deaths": renderDeaths, "m-utility": renderUtility, live: renderLive, overview: renderOverview, matches: renderMatches, mates: renderMates, fame: renderFame, coach: renderCoach, deaths: renderDeaths, utility: renderUtility, ask: renderAsk, predictions: renderPredictions, settings: renderSettings }[pageKey()];
   await fn();
 }
 
@@ -1897,6 +1898,61 @@ async function renderCoach() {
 }
 function bindCoach(v) {
   $$("[data-agent]", v).forEach((b) => b.addEventListener("click", () => { S.coachAgent = b.dataset.agent; S.animate = false; renderCoach(); }));
+}
+
+// ================================================================== Coach: Fragen (ohne KI, siehe valoscope/ask.py)
+const askExamples = () => [t("Warum sterbe ich so oft?"), t("Welche Map sollte ich bannen?"), t("Mit wem gewinne ich am meisten?"), t("Werde ich besser?"), t("Wann steige ich auf?"),
+  t("Was soll ich üben?"), t("Welche Waffe tötet mich am häufigsten?"), t("Soll ich nach zwei Niederlagen eine Pause machen?")];
+const askChips = (list) => `<div class="ask-chips">${list.map((q) => `<button class="btn ghost" data-ask="${esc(q)}">${esc(q)}</button>`).join("")}</div>`;
+function askTable(tb) {
+  if (!tb) return "";
+  return `<table class="data ask-table"><thead><tr>${tb.cols.map((c, i) => `<th class="${i ? "r" : ""}">${esc(c)}</th>`).join("")}</tr></thead><tbody>${tb.rows.map((r) => `<tr ${r.match_id ? `class="click" data-match="${esc(r.match_id)}"` : ""}>${r.c.map((c, i) => `<td class="${i ? "r num" : ""}">${i || !r.match_id ? esc(c) : `<button class="link-btn">${esc(c)}</button>`}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+function askCard({ q, d }, i) {
+  const head = `<div class="ask-q">${esc(q)}</div>`;
+  const other = (list) => (list || []).map((x) => `<button class="link-btn" data-topic="${esc(x.topic)}" data-i="${i}">${esc(x.name)}</button>`).join(", ");
+  if (d.state === "empty") return `<div class="card ask-card" data-a>${head}<div class="ask-title">${t("Noch keine Matches")}</div></div>`;
+  if (d.state !== "ok") return `<div class="card ask-card" data-a>${head}<div class="ask-title">${t("Das habe ich nicht verstanden")}</div>
+    ${d.suggest?.length ? `<p class="ask-line">${t("Meintest du")}: ${other(d.suggest)}</p>` : ""}<p class="ask-line">${t("Frag nach Maps, Agenten, Waffen, Toden, Clutches, Rang, Mitspielern oder deiner Entwicklung. Zum Beispiel:")}</p>${askChips(askExamples().slice(0, 4))}</div>`;
+  const page = d.link && SECTIONS[d.link[0]].subs.find(([k]) => k === d.link[1]);
+  return `<div class="card ask-card" data-a>${head}
+    <div class="ask-seen faint">${t("Verstanden als")}: ${d.seen.map(esc).join(", ")}${d.also?.length ? `. ${t("Meintest du")}: ${other(d.also)}?` : ""}</div>
+    <div class="ask-title">${esc(d.title)}</div>
+    ${d.gloss && GLOSSARY[d.gloss] ? `<p class="ask-line faint">${esc(t(GLOSSARY[d.gloss]))}</p>` : ""}
+    ${d.lines.map((x) => `<p class="ask-line i-text">${roundLinks(x)}</p>`).join("")}
+    ${askTable(d.table)}
+    <div class="ask-foot"><span class="faint">${esc(d.basis)} ${d.few ? t("Wenige Matches, das kann noch Zufall sein.") : ""}</span>${page ? `<button class="link-btn" data-page="${d.link.join("/")}">${t("Mehr dazu: {name}", { name: t(page[1]) })}</button>` : ""}</div></div>`;
+}
+async function askNow(q, topic = "", replace = -1) {
+  q = q.trim();
+  if (!q) return;
+  $("#ask-go")?.classList.add("busy");
+  let d;
+  try { d = await api(`ask?q=${encodeURIComponent(q)}&queue=${encodeURIComponent(S.queue)}&limit=${S.limit}&topic=${topic}`); } catch (e) { d = { error: 1 }; }
+  if (d.error) { $("#ask-go")?.classList.remove("busy"); $("#ask-err").textContent = t("Backend nicht erreichbar"); return; }
+  if (replace >= 0) S.asks[replace] = { q, d }; else S.asks = [{ q, d }, ...S.asks].slice(0, 10);
+  if (pageKey() !== "ask") return;
+  S.animate = false;
+  await renderAsk();
+  if (replace < 0) $("#main").scrollTop = 0;
+}
+async function renderAsk() {
+  await loadStats();
+  if (pageKey() !== "ask") return;
+  const v = view();
+  v.innerHTML = `<div class="ask"><h2 class="page" data-a>${t("Frag deine Matches")}</h2>
+    <div class="page-sub" data-a>${t("Stell eine Frage zu deinem Spiel. ValoScope rechnet die Antwort aus deinen gespeicherten Matches aus, ganz ohne KI. Tippfehler stören meistens nicht.")}</div>
+    <form class="ask-form" id="ask-form" data-a><input id="ask-in" type="text" maxlength="300" autocomplete="off" spellcheck="false" aria-label="${t("Deine Frage")}" placeholder="${t("Warum verliere ich auf Haven so oft?")}"><button class="btn primary" id="ask-go">${t("Antworten")}</button></form>
+    <div class="ask-err" id="ask-err" role="alert"></div>
+    ${S.asks.length ? "" : askChips(askExamples())}
+    <div aria-live="polite">${S.asks.map(askCard).join("")}</div></div>`;
+  $("#ask-form").addEventListener("submit", (e) => { e.preventDefault(); askNow($("#ask-in").value); });
+  $$("[data-ask]", v).forEach((b) => b.addEventListener("click", () => askNow(b.dataset.ask)));
+  $$("[data-topic]", v).forEach((b) => b.addEventListener("click", () => askNow(S.asks[+b.dataset.i].q, b.dataset.topic, +b.dataset.i)));
+  $$("[data-match]", v).forEach((r) => r.addEventListener("click", () => showMatch(r.dataset.match)));
+  $$("[data-page]", v).forEach((b) => b.addEventListener("click", () => go(...b.dataset.page.split("/"))));
+  finishRender();
+  $("#ask-in").focus({ preventScroll: true });
 }
 
 // ================================================================== Einstellungen
