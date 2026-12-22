@@ -1,13 +1,16 @@
-## ValoScope 0.5.9
+## ValoScope 0.5.10
 
-### Ask: answers that fit the question
-- **Smokes, flashes, traps and recon** are now answered from your replays. "How are my smokes?" tells you how many were between the teams, too close to your team or sticking out of a doorway, with a table per map and rounds to review. You can add a map, an agent or a side.
-- **"Should I take a break after two losses?"** now gets a direct answer, with your win rate and K/D right after losses compared to the rest. If there are too few cases, it says so.
-- **"When do I rank up?"** starts with the estimated number of matches.
-- **"Which weapon kills me most?"** starts with that weapon.
+### Ask: are my teammates the problem?
+- Questions such as "are my teammates the problem?" or "am I the best on my team?" now compare you, your teammates and the enemies in the same matches, and start with a clear verdict.
+- You see how often you were the best on your team, the same comparison for losses only, and party members and random teammates separately. Random teammates only appear as an average, without names.
+- Party members with clearly less or more ACS than you are listed, from 5 matches together.
+- The teammate table now shows their ACS and K/D next to yours, also for "who do I win most with?".
+
+ACS mainly measures kills and damage, so players who provide smokes, healing or info look worse than they are for the team.
 
 ### Deutsch
-- **Smokes, Flashes, Fallen und Aufklärung** beantwortet „Fragen“ jetzt aus deinen Replays. „Wie liegen meine Smokes?“ zeigt, wie viele zwischen den Teams lagen, zu nah an deinem Team waren oder aus einem Durchgang ragen, dazu eine Tabelle je Map und Runden zum Nachschauen. Map, Agent und Seite grenzen die Frage ein.
-- **„Soll ich nach zwei Niederlagen eine Pause machen?“** bekommt jetzt eine direkte Antwort, mit Siegquote und K/D direkt nach Niederlagen im Vergleich zu sonst. Gibt es zu wenige Fälle, steht das dabei.
-- **„Wann steige ich auf?“** beginnt mit der geschätzten Zahl der Matches.
-- **„Welche Waffe tötet mich am häufigsten?“** beginnt mit dieser Waffe.
+- **Sind meine Mates das Problem?** Solche Fragen, auch „Bin ich der Beste im Team?“, vergleichen jetzt dich, deine Mitspieler und die Gegner in denselben Matches und beginnen mit einem klaren Urteil.
+- Du siehst, wie oft du der Beste deines Teams warst, denselben Vergleich nur für Niederlagen und feste und zugeloste Mitspieler getrennt. Zugeloste erscheinen nur als Durchschnitt, ohne Namen.
+- Feste Mitspieler mit deutlich weniger oder mehr ACS als du werden genannt, ab 5 gemeinsamen Matches.
+- Die Mitspieler-Tabelle zeigt jetzt ACS und K/D der Mitspieler neben deinen Werten, auch bei „Mit wem gewinne ich am meisten?“.
+- ACS misst vor allem Kills und Schaden. Wer Smokes, Heilung oder Infos liefert, steht darin schlechter da, als er dem Team hilft.
