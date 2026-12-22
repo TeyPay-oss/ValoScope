@@ -91,7 +91,7 @@ Layout: **Live** · **Matches** (your match list; a click opens a match with Ove
 - Test without the app: `python -m valoscope.utility <file.vrf>` shows what was detected in a replay
 
 **Ask** (Coach → Ask)
-- Type a question such as "why do I lose on Haven?" or "who do I win most with?" and get an answer worked out from your saved matches. No AI, nothing leaves your PC.
+- Type a question such as "why do I lose on Haven?" or "who do I win most with?" and get an answer worked out from your saved matches. No AI, and your question never leaves your PC.
 - 22 topics: maps, agents, aim, deaths, enemy agents, weapons, sides, clutches, rank, teammates, progress, tips and more. A map, agent, weapon, side or "last 20 matches" in the question works as a filter.
 - Small typos are tolerated. The answer always shows how the question was understood and offers other readings; unclear questions are not guessed.
 
@@ -325,7 +325,7 @@ Aufbau: **Live** · **Matches** (deine Match-Liste; ein Klick öffnet ein Match 
 - Test ohne App: `python -m valoscope.utility <datei.vrf>` zeigt, was im Replay erkannt wurde
 
 **Fragen** (Coach → Fragen)
-- Tipp eine Frage ein, zum Beispiel „Warum verliere ich auf Haven?“ oder „Mit wem gewinne ich am meisten?“, und du bekommst eine Antwort, die aus deinen gespeicherten Matches berechnet ist. Ohne KI, nichts verlässt deinen PC.
+- Tipp eine Frage ein, zum Beispiel „Warum verliere ich auf Haven?“ oder „Mit wem gewinne ich am meisten?“, und du bekommst eine Antwort, die aus deinen gespeicherten Matches berechnet ist. Ohne KI, und deine Frage verlässt deinen PC nicht.
 - 22 Themen: Maps, Agenten, Aim, Tode, gegnerische Agenten, Waffen, Seiten, Clutches, Rang, Mitspieler, Entwicklung, Tipps und mehr. Eine Map, ein Agent, eine Waffe, eine Seite oder „letzte 20 Matches“ in der Frage wirkt als Filter.
 - Kleine Tippfehler werden toleriert. Die Antwort zeigt immer, wie die Frage verstanden wurde, und bietet andere Deutungen an; bei unklaren Fragen wird nachgefragt statt geraten.
 
