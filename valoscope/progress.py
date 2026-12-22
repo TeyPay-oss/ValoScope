@@ -34,6 +34,9 @@ METRICS = {
     "kast": ("KAST", lambda s: 100 * s["kast"] / s["rounds"], 0, " %", True, 4.0, 3.0, 8.0),
     "fd": ("First-Death-Quote", lambda s: 100 * s["fd"] / s["rounds"], 1, " %", False, 2.0, 1.5, 4.0),
 }
+# Ab hier fordert keine Aufgabe mehr eine Steigerung: Das sind schon sehr hohe Werte, mehr wäre kein sinnvolles Ziel.
+LIMIT = {"hs": 35, "kd": 1.6, "acs": 290, "adr": 180, "kast": 82, "fd": 6}
+GOOD_PHASE = 0.75    # "gute Phase": dieses Viertel deiner eigenen 5-Match-Schnitte war mindestens so gut
 ORDER = ["hs", "kd", "acs", "adr", "kast", "fd"]
 
 TEXT = {
@@ -53,6 +56,7 @@ TEXT = {
 REASON = {
     "weak": "In deinen letzten {n} Matches: {me}. Die anderen Spieler in deinen Lobbys kommen auf {ref}. Da ist noch Potenzial.",
     "drop": "Zuletzt {me} in {n} Matches, davor {before}. Hol dir dein altes Niveau zurück.",
+    "hold": "Hier spielst du gerade stark: {me} in deinen letzten {n} Matches. Halt dieses Niveau, mehr muss es nicht sein.",
     "strength": "Das ist schon eine Stärke von dir: {me}, die Lobby liegt bei {ref}. Bau sie weiter aus.",
 }
 
@@ -128,8 +132,15 @@ def _gap(key, a, b):
     return ((a - b) if higher else (b - a)) / thr
 
 
-def candidates(summ: dict, skip: set) -> list[dict]:
-    """Aufgaben-Vorschläge, das größte Potenzial zuerst."""
+def good_phase(key: str, rows: list[dict]) -> float | None:
+    """Was du in guten Phasen wirklich schaffst: oberes Viertel deiner eigenen 5-Match-Schnitte."""
+    vals = [value(key, pool(rows[i:i + TASK_MATCHES])) for i in range(len(rows) - TASK_MATCHES + 1)]
+    vals = sorted((v for v in vals if v is not None), reverse=not METRICS[key][4])
+    return vals[min(int(GOOD_PHASE * len(vals)), len(vals) - 1)] if vals else None
+
+
+def candidates(summ: dict, skip: set, rows: list[dict] = (), failed: set = frozenset()) -> list[dict]:
+    """Aufgaben-Vorschläge, das größte Potenzial zuerst. failed: Kennzahlen, deren letzte Aufgabe nicht geklappt hat."""
     out = []
     for key in ORDER:
         if key in skip:
@@ -145,14 +156,18 @@ def candidates(summ: dict, skip: set) -> list[dict]:
             reason, score, aim = "weak", weak, ref
         elif drop >= 1.5:   # gegen sich selbst schwankt es mehr, daher strenger
             reason, score, aim = "drop", drop, before
+        if reason and (me >= LIMIT[key] if METRICS[key][4] else me <= LIMIT[key]):
+            reason = None
         if reason:
             out.append({"metric": key, "reason": reason, "score": score, "baseline": me, "ref": ref,
-                        "before": before, "target": _target(key, me, aim)})
+                        "before": before, "target": _target(key, me, aim, good_phase(key, rows), key in failed)})
     out.sort(key=lambda c: -c["score"])
     return out
 
 
-def strength(summ: dict, skip: set) -> dict | None:
+def strength(summ: dict, skip: set, rows: list[dict] = ()) -> dict | None:
+    """Keine Schwäche da: die größte Stärke etwas ausbauen – aber nur, wenn du das Ziel schon einmal erreicht hast.
+    Sonst geht es darum, das Niveau zu halten. So wächst die Forderung nicht mit jedem Erfolg weiter."""
     best = None
     for key in ORDER:
         s = summ[key]
@@ -164,10 +179,19 @@ def strength(summ: dict, skip: set) -> dict | None:
     if not best:
         return None
     key = best[1]
-    me = summ[key]["recent"]
+    me, usual = summ[key]["recent"], value(key, pool(rows)) if rows else None
     *_, higher, _, lo, _ = METRICS[key]
-    return {"metric": key, "reason": "strength", "score": 0, "baseline": me, "ref": summ[key]["lobby"],
-            "before": summ[key]["before"], "target": _round(key, me + (lo if higher else -lo))}
+    sign = 1 if higher else -1
+    goal, cap = me + sign * lo, good_phase(key, rows)
+    top = LIMIT[key] if cap is None else (min if higher else max)(cap, LIMIT[key])
+    reason = "strength"
+    if (goal - top) * sign > 0:
+        goal = top
+        if (goal - me) * sign < lo / 2:
+            reason, base = "hold", me if usual is None else (min if higher else max)(usual, me)
+            goal = (min if higher else max)(base, LIMIT[key])
+    return {"metric": key, "reason": reason, "score": 0, "baseline": me, "ref": summ[key]["lobby"],
+            "before": summ[key]["before"], "target": _round(key, goal)}
 
 
 def _round(key, v):
@@ -175,12 +199,19 @@ def _round(key, v):
     return round(v, dec if dec else 0) if key != "fd" else round(max(v, 0), 1)
 
 
-def _target(key, me, aim):
-    """Erreichbar: ein guter Teil der Lücke, aber mindestens ein spürbarer und höchstens ein großer Schritt."""
+def _target(key, me, aim, cap=None, failed=False):
+    """Erreichbar: ein guter Teil der Lücke, höchstens ein großer Schritt und nicht mehr, als du in guten Phasen schaffst.
+    Hat die letzte Aufgabe nicht geklappt, wird der Schritt halbiert."""
     *_, higher, _, lo, hi = METRICS[key]
     gap = abs(aim - me)
     step = min(max(gap * 0.6, lo), hi)
-    return _round(key, me + step if higher else me - step)
+    if failed:
+        step /= 2
+    if cap is not None:
+        step = min(step, max((cap - me) * (1 if higher else -1), lo / 2))
+    step = min(step, gap)
+    v = me + step if higher else me - step
+    return _round(key, min(v, LIMIT[key]) if higher else max(v, LIMIT[key]))
 
 
 def met(key, v, target):
@@ -194,6 +225,8 @@ def describe(task: dict, lang: str) -> dict:
     title, tip = TEXT[key]
     if task["reason"] == "strength":
         title = "{name} weiter ausbauen"
+    elif task["reason"] == "hold":
+        title = "{name} halten"
     higher = METRICS[key][4]
     reason = tr(lang, REASON[task["reason"]], n=RECENT, me=fmt(lang, key, task["baseline"]),
                 ref=fmt(lang, key, task.get("ref")), before=fmt(lang, key, task.get("before")))

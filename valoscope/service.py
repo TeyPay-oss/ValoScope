@@ -1623,9 +1623,12 @@ class Service:
                 skip.add(t["metric"])
         recent = rows[-(RECENT + BEFORE):]
         summ = summary(recent, self._lobby_sums(recent[-RECENT:]))
-        picks = candidates(summ, skip)[:free]
+        last = {t["metric"]: t["status"] for t in self.db.q("SELECT metric, status FROM tasks WHERE puuid = ? AND status IN ('done','failed')"
+                                                            " ORDER BY finished_ms, id", (me,))}
+        own = rows[-60:]        # was realistisch ist, zeigen die eigenen letzten 60 Matches
+        picks = candidates(summ, skip, own, {k for k, v in last.items() if v == "failed"})[:free]
         if not picks and not active:
-            st = strength(summ, skip)
+            st = strength(summ, skip, own)
             picks = [st] if st else []
         for t in picks:
             self.db.add_task(me, dict(t, before=t.get("before")), created_ms, TASK_MATCHES)

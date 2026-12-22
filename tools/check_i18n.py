@@ -68,7 +68,7 @@ def backend_keys():
     keys |= {x for pair in progress.TEXT.values() for x in pair} | set(progress.REASON.values()) | set(progress.NEED_TEXT.values())
     keys |= {m[0] for m in progress.METRICS.values() if m[0] not in ("ACS", "K/D", "ADR", "KAST")}
     keys |= set(utility.AGENT_TIPS.values()) | set(utility.DEFENSE_TIPS.values())
-    keys |= {"{name} weiter ausbauen", "Ziel: im Schnitt mindestens {v} über die nächsten {n} Matches",
+    keys |= {"{name} weiter ausbauen", "{name} halten", "Ziel: im Schnitt mindestens {v} über die nächsten {n} Matches",
              "Ziel: im Schnitt höchstens {v} über die nächsten {n} Matches"}
     keys |= set(utility.CAT_LABEL.values())
     keys |= set(coach.ROLE_FOCUS.values()) | {c[1] for c in coach.COMPARE if c[1] not in ("ACS", "K/D", "ADR", "KAST")}
