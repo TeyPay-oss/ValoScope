@@ -233,6 +233,7 @@ window.I18N = {
   "Pause": ["Pause", "Pause", "Пауза"],
   "Abspielen": ["Play", "Lecture", "Играть"],
   "Spike noch {s} s": ["spike {s} s left", "Spike : encore {s} s", "Spike: {s} с"],
+  "Blasse Punkte: letzte bekannte Position. Genaue Orte gibt es nur bei Kills, Plant, Defuse und geworfenen Fähigkeiten.": ["Faded dots: last known position. Exact positions exist only at kills, plant, defuse and thrown abilities.", "Points pâles : dernière position connue. Les positions exactes n'existent qu'aux éliminations, à la pose, au désamorçage et aux compétences lancées.", "Бледные точки: последняя известная позиция. Точные позиции есть только в моменты убийств, установки, обезвреживания и броска способностей."],
   "Backend nicht erreichbar": ["Backend not reachable", "Backend injoignable", "Бэкенд недоступен"],
   "besser": ["better", "mieux", "лучше"],
   "schlechter": ["worse", "moins bien", "хуже"],

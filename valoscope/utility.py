@@ -20,7 +20,7 @@ from statistics import median
 from .deaths import attacking_team
 from .i18n import nf, tr
 
-VERSION = 11  # bei Änderungen an der Extraktion hochzählen -> Cache wird neu aufgebaut
+VERSION = 12  # bei Änderungen an der Extraktion hochzählen -> Cache wird neu aufgebaut
 
 # Codename im Spiel -> Anzeigename (Rückfall, wenn valorant-api.com keinen assetPath liefert)
 CODENAMES = {
@@ -235,6 +235,8 @@ RULES = [
 # Objekte, deren Startposition der Ort des Werfers ist (Projektile, losgeschickte Pawns), nicht der Wirkort
 CASTER_POS = ("Projectile_", "Drone", "WolfHound", "SeekerNade", "Boomba", "Spider", "Decoy", "RollyPolly",
               "PossessableScout", "Guide_X_Pack", "Sequoia_E_Shield")
+# Projektile, die nicht beim Spieler starten (aus Geräten, Wänden oder als Folge eines anderen Projektils)
+NOT_THROWN = ("Secondary", "OrbSpawner", "Zamboni", "Expansion", "ThroughWall", "FusionBlast", "ForObservers")
 # Kategorien mit Wirkungsprüfung: (Zeitfenster s nach dem Einsatz, Radius in Einheiten); None = Standzeit
 RATED = {"flash": (4.0, 2500), "recon": (7.0, 2500), "damage": (6.0, 1200), "slow": (6.0, 1500),
          "trap": (None, 1500)}
@@ -373,6 +375,7 @@ def extract(path: str) -> dict:
 
     raw = []
     projectiles = defaultdict(list)   # Codename -> [(Startzeit, Endzeit)]
+    casts = []      # Abwurforte: dort stand der Spieler (für die Wiedergabe auf der Karte)
     for a in tracker.actors:
         if a["archetype"].startswith("Ability_"):
             continue
@@ -382,6 +385,8 @@ def extract(path: str) -> dict:
         code = m.group(1)
         if a["archetype"].startswith("Projectile_") and a["closed"] is not None:
             projectiles[code].append((a["t"], a["closed"]))
+            if a["t"] > 1.0 and a["closed"] - a["t"] >= 0.3 and not any(k in a["archetype"] for k in NOT_THROWN):
+                casts.append({"t": round(a["t"], 2), "code": code, "x": round(a["loc"][0]), "y": round(a["loc"][1])})
         cat = classify(a["archetype"], code)
         if cat is None or a["t"] < 1.0:   # vorbereitete Objekte vom Matchstart sind keine Einsätze
             continue
@@ -451,6 +456,8 @@ def extract(path: str) -> dict:
                 u["ab"] = caster(u["code"], start)
                 if u["ab"] is not None:
                     break
+    for c in casts:
+        c["ab"] = caster(c["code"], c["t"])
     for ab in abilities:
         del ab["_upd"]
 
@@ -458,7 +465,7 @@ def extract(path: str) -> dict:
     return {"v": VERSION, "match_id": rf.match_id, "recorded_at": rf.recorded_at.isoformat(), "map": rf.map_id,
             "length": round(end_time, 1), "round_starts": [round(s, 2) for s in starts],
             "deaths": [round(d, 2) for d in deaths], "plants": [round(p, 2) for p in plants],
-            "players": loadouts, "abilities": abilities, "util": util}
+            "players": loadouts, "abilities": abilities, "util": util, "casts": casts}
 
 
 # ============================================================================ 2. Bewertung
@@ -588,6 +595,16 @@ def evaluate(rep: dict, md: dict, me: str, agent_code_of: dict) -> dict:
                 vote += 1 if (owners[0][1] == attacking_team(0)) == (near == 0) else -1
         attack_spawn = None if not vote else 0 if vote > 0 else 1
 
+    casts = []
+    for c in rep.get("casts") or []:
+        owners = code_owner.get(c["code"], [])
+        if len(owners) > 1:
+            t = ability_team(c.get("ab"))
+            owners = [o for o in owners if o[1] == t] if t else []
+        r = _round_index(starts, c["t"])
+        if len(owners) == 1 and r < n_rounds:
+            casts.append({"round": r, "rt": round(c["t"] - starts[r] - offs[r], 2), "owner": owners[0][0], "x": c["x"], "y": c["y"]})
+
     items = []
     mirror_skipped = 0
     for u in rep["util"]:
@@ -632,7 +649,7 @@ def evaluate(rep: dict, md: dict, me: str, agent_code_of: dict) -> dict:
         it["hit"] = bool(it.get("hits"))
     spawn = rep["spawns"][attack_spawn] if attack_spawn is not None else None
     ctx = _round_context(items, snaps, rounds, starts, offs, me, my_team, my_code, spawn, team_of)
-    return {"ctx": ctx, "items": items, "rounds": n_rounds, "mirror_skipped": mirror_skipped, "my_team": my_team, "my_code": my_code,
+    return {"ctx": ctx, "casts": casts, "items": items, "rounds": n_rounds, "mirror_skipped": mirror_skipped, "my_team": my_team, "my_code": my_code,
             "first_kill_rt": first_kill_rt, "plant_rt": plant_rt, "map": (md.get("matchInfo") or {}).get("mapId"),
             "won": [rnd.get("winningTeam") == my_team for rnd in rounds]}
 

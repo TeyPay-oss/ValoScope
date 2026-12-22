@@ -1060,7 +1060,7 @@ async function showPlayback(id, round) {
     <div class="pb-ctl"><button class="btn" id="pb-prev" aria-label="${t("Vorheriges Ereignis")}">⏮</button><button class="btn primary" id="pb-play"></button><button class="btn" id="pb-next" aria-label="${t("Nächstes Ereignis")}">⏭</button>
       <span class="num" id="pb-time"></span><div class="seg" id="pb-speed">${seg}</div>
       ${d.util ? `<label class="pb-util"><input type="checkbox" id="pb-util" ${PB.util ? "checked" : ""}> ${t("Fähigkeiten")}</label>` : ""}
-      <span class="faint pb-note">${t("Blasse Punkte: letzte bekannte Position. Genaue Orte gibt es nur bei Kills, Plant und Defuse.")}${d.util ? "" : " " + (d.replay ? t("Fähigkeiten erscheinen, sobald das Replay ausgewertet ist.") : t("Smokes und Fähigkeiten siehst du, wenn du das Replay in Valorant herunterlädst."))}</span></div></div>`);
+      <span class="faint pb-note">${d.util ? t("Blasse Punkte: letzte bekannte Position. Genaue Orte gibt es nur bei Kills, Plant, Defuse und geworfenen Fähigkeiten.") : t("Blasse Punkte: letzte bekannte Position. Genaue Orte gibt es nur bei Kills, Plant und Defuse.")}${d.util ? "" : " " + (d.replay ? t("Fähigkeiten erscheinen, sobald das Replay ausgewertet ist.") : t("Smokes und Fähigkeiten siehst du, wenn du das Replay in Valorant herunterlädst."))}</span></div></div>`);
   $("#pb-back").onclick = () => showMatch(id);
   $$("#pb-speed button").forEach((b) => b.onclick = () => { PB.speed = +b.dataset.sp; $$("#pb-speed button").forEach((x) => x.classList.toggle("active", x === b)); });
   $("#pb-util")?.addEventListener("change", (e) => { PB.util = e.target.checked; pbDraw(); });

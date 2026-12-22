@@ -2,7 +2,7 @@
 
 Grundlage sind die Match-Daten von Riot: Bei jedem Kill, beim Plant und beim Defuse stehen darin die Positionen aller
 lebenden Spieler. Dazwischen sind sie unbekannt; die Oberfläche zeigt das auch so. Liegt ein ausgewertetes Replay vor,
-kommen Smokes und Fähigkeiten mit Ort und Dauer dazu. Die Laufwege im Replay sind von Riot verschleiert und bleiben es.
+kommen Smokes und Fähigkeiten mit Ort und Dauer dazu, außerdem die Abwurforte: Dort stand der Spieler in dem Moment. Die Laufwege im Replay sind von Riot verschleiert und bleiben es.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ def _points(where, t, idx):
             yield i, _pt(t, pl["location"], pl.get("viewRadians"))
 
 
-def rounds(md: dict, util: list[dict], weapon, attacker) -> list[dict]:
+def rounds(md: dict, util: list[dict], weapon, attacker, casts=()) -> list[dict]:
     """util: bewertete Fähigkeiten (utility.evaluate). weapon(kill) -> Name. attacker(n) -> Team im Angriff."""
     subs = [p["subject"] for p in md.get("players", [])]
     team = {p["subject"]: p.get("teamId") for p in md.get("players", [])}
@@ -30,6 +30,10 @@ def rounds(md: dict, util: list[dict], weapon, attacker) -> list[dict]:
     by_round: dict[int, list] = {}
     for u in util:
         by_round.setdefault(u["round"], []).append(u)
+    thrown: dict[int, list] = {}
+    for c in casts:
+        if c["owner"] in idx:
+            thrown.setdefault(c["round"], []).append(c)
     out = []
     for i, rnd in enumerate(md.get("roundResults") or []):
         n = rnd.get("roundNum", i)
@@ -71,6 +75,11 @@ def rounds(md: dict, util: list[dict], weapon, attacker) -> list[dict]:
                 evs.append({"k": "defuse", "t": round(defuse, 2), "by": idx.get(rnd.get("bombDefuser"))})
             elif "deton" in code:
                 evs.append({"k": "boom", "t": round(plant + SPIKE_S, 2)})
+        for c in thrown.get(n, []):
+            p = idx[c["owner"]]
+            gone = any(a <= c["rt"] and (b is None or c["rt"] < b) for a, b in dead[p])      # z. B. Fähigkeiten nach dem Tod
+            if not gone and not any(abs(q[0] - c["rt"]) < 0.5 for q in tracks[p]):
+                tracks[p].append([c["rt"], c["x"], c["y"], None])
         for tr in tracks:
             tr.sort(key=lambda p: p[0])
         evs.sort(key=lambda e: e["t"])

@@ -943,7 +943,7 @@ class Service:
         self._util_progress = {"total": len(todo), "done": 0, "current": ""}
 
         def work():
-            from .utility import TRAPPERS, VERSION, extract
+            from .utility import VERSION, extract
             for r in sorted(todo, key=lambda x: x.get("recorded_at", ""), reverse=True):
                 self._util_progress["current"] = r["match_id"]
                 # Auswerten kostet Rechenzeit: im Match pausieren, außer die Utility-Seite ist offen
@@ -955,11 +955,7 @@ class Service:
                         md = self._get_match(r["match_id"])
                         data = demo_replay(md, self.client.puuid, self._agent_codes()) if md else None
                     else:
-                        # Version 11 liest nur die Fallen der Wächter neu; ohne sie reicht die vorhandene Auswertung
-                        old = self.db.replay_util(r["match_id"])
-                        same = old and old["version"] in (9, 10) and old["data"] and abs((old["mtime"] or 0) - r["mtime"]) <= 1 \
-                            and not any(u["code"] in TRAPPERS for u in old["data"]["util"])
-                        data = old["data"] if same else extract(r["path"])
+                        data = extract(r["path"])
                     self._smoke_edges(data)
                     self.db.save_replay_util(r["match_id"], VERSION, r.get("path", ""), r.get("mtime", 0), data)
                 except OSError as e:        # Datei noch gesperrt oder gerade gelöscht: später noch einmal
@@ -1092,11 +1088,12 @@ class Service:
             from .mock import demo_playback
             md = demo_playback(md)
         cached = self.db.replay_util(match_id) if self.db.replay_state(match_id) else None
-        items = []
+        items, casts = [], md.get("_casts") or []
         if cached and cached["data"]:
             try:
                 ev = evaluate(cached["data"], md, me, self._agent_codes())
                 items = self._name_items(ev.get("items") or [])
+                casts = casts or ev.get("casts") or []
             except Exception:
                 self.log(f"Wiedergabe ohne Replay-Daten: {match_id}\n" + traceback.format_exc())
         mine, public = players[me], self.db.public_names()
@@ -1114,7 +1111,7 @@ class Service:
                            "name": (p.get("gameName") if trusted else public.get(sub)) or None})
         info = md.get("matchInfo") or {}
         return {"match_id": match_id, "map": self._map_info(info.get("mapId")), "my_team": mine.get("teamId"), "players": people,
-                "rounds": rounds(md, items, weapon, attacking_team_safe), "util": bool(items), "replay": match_id in self.replay_index()}
+                "rounds": rounds(md, items, weapon, attacking_team_safe, casts), "util": bool(items), "replay": match_id in self.replay_index()}
 
     def _map_info(self, map_id):
         m = self.content.map(map_id)

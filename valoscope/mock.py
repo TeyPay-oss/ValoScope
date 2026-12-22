@@ -470,9 +470,14 @@ def demo_playback(md: dict) -> dict:
     md = json.loads(json.dumps(md))
     r = random.Random(md["matchInfo"]["matchId"] + "play")
     team = {p["subject"]: p["teamId"] for p in md["players"]}
+    casts = md["_casts"] = []
     for rnd in md["roundResults"]:
         kills = sorted((k for ps in rnd["playerStats"] for k in ps["kills"]), key=lambda k: k["roundTime"])
         alive, pos = set(team), {s: [r.uniform(-1500, 1500), (-3000 if t == "Red" else 3000) + r.uniform(-700, 700)] for s, t in team.items()}
+        first = kills[0]["roundTime"] / 1000 if kills else 20
+        for s in r.sample(sorted(team), 6):
+            casts.append({"round": rnd["roundNum"], "rt": round(r.uniform(0, first), 2), "owner": s,
+                          "x": int(pos[s][0] * .8), "y": int(pos[s][1] * .8)})
         for k in kills:
             v = k["victimLocation"]
             known = {pl["subject"]: pl["location"] for pl in k["playerLocations"]}
