@@ -134,7 +134,7 @@ est les des une mon mes avec pour quel quelle quelles pourquoi comment plus moin
 как что где почему какой какая какие мой моя мои чаще больше меньше играю играть лучше хуже один одна
 beste bester bestes besten schlechteste schlechtester meisten meiste macht machen mache guter gute gutes tag gibt lauft lauf rote vers viper's race made face sofa
 bald bild wild kind find grind rage page same some women men opfer order bully morgen morgan gestern wetter capital
-viele vieles brauch brauche brauchen fehlen fehlt nachsten bis zum zur wieviel wieviele haben mehr weniger noch nicht nur auch dann wenn ob man mal
+nach vor viele vieles brauch brauche brauchen fehlen fehlt nachsten bis zum zur wieviel wieviele haben mehr weniger noch nicht nur auch dann wenn ob man mal
 sollte solltest konnte wurde waren sind euch uns unser dein deine ihr ihre sein seine etwas nichts alles allen ganz sehr hier dort dass weil
 should could would there their they these those will some than then just really still about into over have doing does did going go
 faire fais dois peut avoir quand meme tres bien tout tous cette cet entre""".replace("\n", " ").split())
@@ -323,11 +323,18 @@ def parse(question: str, lang: str, agents: dict, maps: dict, weapons: dict) -> 
     ranked = sorted(TOPICS, key=lambda t: -score[t])
     top = ranked[0] if score[ranked[0]] >= MIN_SCORE else ""
     also = [t for t in ranked[1:4] if top and score[t] >= MIN_SCORE and score[t] >= 0.5 * score[top]]
+    if top == "rank":       # "Wann steige ich auf?" fragt nicht nach der Tageszeit
+        also = [t for t in also if t != "time"]
     metric = next((k for k in ("kast", "adr", "acs", "kda", "kd") if any(similar(t, k) for t in rest if t)), "")
     if not metric and any(similar(t, w) for t in rest if t for w in ("damage", "schaden", "degat", "урон")):
         metric = "adr"
     lose = any(similar(t, fold(w)) for t in rest if t for w in ("schlecht", "verlier", "worst", "bad", "lose", "losing", "pire", "perd", "худш", "проигр", "bannen", "meiden"))
-    return {"topic": top, "score": score, "agent": agent, "map": mp, "weapon": weapon, "side": side, "count": count,
+    def says(*words):
+        return any(sim(t, fold(w)) for t in rest if t for w in words)
+
+    return {"topic": top, "pause": says("pause", "break", "aufhören", "stop", "перерыв", "arrêter", "tilt", "тильт"),
+            "when": says("wann", "when", "quand", "когда", "steig", "aufstieg", "aufsteig", "rankup", "monter", "апнуть", "promote") or "wann" in rest or "when" in rest,
+            "dying": score["deaths"] > 0 or score["enemy"] >= 2, "score": score, "agent": agent, "map": mp, "weapon": weapon, "side": side, "count": count,
             "also": also, "metric": metric, "negative": lose}
 
 
@@ -618,14 +625,16 @@ class Answer:
                 if ds:
                     self.lines.append(T("Deine Kills damit fallen im Schnitt auf {m} Meter.", m=N(sum(ds) / len(ds))))
         else:
-            if k:
+            if k and not (p["dying"] and d):
                 self.title = T("Die meisten Kills machst du mit: {name} ({n})", name=name(k.most_common(1)[0][0]), n=k.most_common(1)[0][1])
             if d:
                 w = d.most_common(1)[0]
                 self.lines.append(T("Am häufigsten stirbst du durch: {name} ({n}).", name=name(w[0]), n=w[1]))
                 if not self.title:
-                    self.title = self.lines.pop()
-            self.lines.append(T("Die Zahlen zeigen nicht, wie oft du eine Waffe benutzt hast. Viele Kills heißen also nicht automatisch, dass sie dir am besten liegt."))
+                    self.title = self.lines.pop().rstrip(".")
+                    self.lines.append(T("Das sind {p} deiner Tode durch Waffen.", p=self.pct(w[1], len(gd))))
+            if not p["dying"]:
+                self.lines.append(T("Die Zahlen zeigen nicht, wie oft du eine Waffe benutzt hast. Viele Kills heißen also nicht automatisch, dass sie dir am besten liegt."))
         both = Counter(k) + Counter(d)
         self.table = {"cols": [T("Waffe"), "Kills", T("mit Kopftreffer"), T("Tode dadurch")],
                       "rows": [{"c": [name(i), str(k.get(i, 0)), hs(i, gk), str(d.get(i, 0))]} for i, _ in both.most_common(8)]}
@@ -690,9 +699,16 @@ class Answer:
             gain = sum(win) / len(win)
             self.lines.append(T("Bis zum nächsten Rang fehlen {x} RR, das sind etwa {n} Siege mehr als Niederlagen.", x=need, n=max(1, round(need / gain + .49))))
             if avg >= 1:
-                self.lines.append(T("Bei deiner aktuellen Bilanz bist du in etwa {n} Matches dort.", n=max(1, round(need / avg + .49))))
+                verdict = T("Wenn es so weiterläuft, steigst du in etwa {n} Matches auf", n=max(1, round(need / avg + .49)))
             elif avg <= -1:
-                self.lines.append(T("Mit deiner aktuellen Bilanz verlierst du im Schnitt RR. Zuerst muss die Siegquote hoch."))
+                verdict = T("So wie es gerade läuft, steigst du nicht auf: Im Schnitt verlierst du RR")
+            else:
+                verdict = T("Gerade kommst du kaum voran: Siege und Niederlagen gleichen sich bei den RR aus")
+            if self.p["when"]:      # gefragt war nach dem Aufstieg, also steht das oben
+                self.lines.insert(0, self.title + ".")
+                self.title = verdict
+            else:
+                self.lines.append(verdict + ".")
         self.link = ["profile", "overview"]
 
     def t_mates(self):
@@ -800,22 +816,51 @@ class Answer:
                       "rows": [{"c": [self.agentname(k), str(x["fk"]), str(x["fd"]), self.pct(x["fk"], x["fk"] + x["fd"])]} for k, x in g]}
         self.link = ["analysis", "deaths"]
 
+    @staticmethod
+    def after_losses(rows, k):
+        """rows alt → neu. Matches direkt nach k Niederlagen am Stück (ohne lange Pause dazwischen) und alle übrigen."""
+        from .insights import TILT_GAP
+        lost = lambda r: not r["won"] and r["score_red"] != r["score_blue"]   # noqa: E731
+        after, rest = [], []
+        for i, r in enumerate(rows):
+            chain = rows[i - k:i + 1] if i >= k else []
+            hit = chain and all(lost(x) for x in chain[:-1]) and all(b["start_ms"] - a["start_ms"] < TILT_GAP for a, b in zip(chain, chain[1:]))
+            (after if hit else rest).append(r)
+        return after, rest
+
     def t_streak(self):
         T, N = self.T, self.N
-        from .insights import _after_two_losses
         rows = self.rows[::-1]
         best = worst = cur = 0
         for r in rows:
             draw = r["score_red"] == r["score_blue"]
             cur = 0 if draw else (cur + 1 if cur > 0 else 1) if r["won"] else (cur - 1 if cur < 0 else -1)
             best, worst = max(best, cur), min(worst, cur)
-        self.title = T("Aktuell: {n} Siege in Folge", n=cur) if cur > 1 else T("Aktuell: {n} Niederlagen in Folge", n=-cur) if cur < -1 else T("Aktuell keine Serie")
-        self.lines.append(T("Längste Siegesserie: {a}, längste Pechsträhne: {b}.", a=best, b=-worst))
-        after, rest = _after_two_losses(rows)
-        if len(after) >= 5 and len(rest) >= 5:
+        now = T("Aktuell: {n} Siege in Folge", n=cur) if cur > 1 else T("Aktuell: {n} Niederlagen in Folge", n=-cur) if cur < -1 else T("Aktuell keine Serie")
+        verdict, note = "", []
+        two, one = self.after_losses(rows, 2), self.after_losses(rows, 1)
+        if len(two[0]) < 5:
+            note.append(T("Direkt nach zwei Niederlagen am Stück hast du erst {n}-mal weitergespielt. Das ist zu wenig für eine Aussage.", n=len(two[0])) if two[0] else
+                        T("Direkt nach zwei Niederlagen am Stück hast du in diesen Matches nie ohne längere Pause weitergespielt."))
+        for (after, rest), key in ((two, "two"), (one, "one")):
+            if len(after) < 5 or len(rest) < 5:
+                continue
             a, b = block(after), block(rest)
-            text = T("Direkt nach zwei Niederlagen gewinnst du {a} % ({n} Matches), sonst {b} %.", a=N(a["wr"]), n=a["n"], b=N(b["wr"]))
-            self.lines.append(text + " " + (T("Eine Pause könnte sich dann lohnen.") if b["wr"] - a["wr"] >= 12 else T("Eine Pause macht nach deinen Daten keinen großen Unterschied.")))
+            kw = dict(a=N(a["wr"]), n=a["n"], b=N(b["wr"]), k=N(a["kd"], 2), l=N(b["kd"], 2))
+            note.append(T("Direkt nach zwei Niederlagen gewinnst du {a} % ({n} Matches), sonst {b} %. Deine K/D liegt dann bei {k}, sonst bei {l}.", **kw) if key == "two" else
+                        T("Direkt nach einer Niederlage gewinnst du {a} % ({n} Matches), sonst {b} %. Deine K/D liegt dann bei {k}, sonst bei {l}.", **kw))
+            loses, weaker = b["wr"] - a["wr"] >= 12, b["kd"] - a["kd"] >= 0.05
+            verdict = T("Ja, eine Pause könnte sich lohnen") if loses and weaker else \
+                T("Unklar: Du gewinnst dann seltener, spielst selbst aber etwa gleich gut") if loses else T("Eher nicht nötig: Nach Niederlagen spielst du nicht deutlich schlechter")
+            if a["n"] < 15:
+                note.append(T("Das sind noch wenige Matches, sieh es als Hinweis."))
+            break
+        runs = T("Längste Siegesserie: {a}, längste Pechsträhne: {b}.", a=best, b=-worst)
+        if self.p["pause"]:
+            self.title = verdict or T("Das lässt sich aus deinen Matches noch nicht sagen")
+            self.lines = note
+        else:
+            self.title, self.lines = now, [runs] + note
 
     def t_time(self):
         T = self.T
@@ -905,8 +950,8 @@ def topic_name(lang: str, topic: str) -> str:
 
 
 # Themen, bei denen eine genannte Map oder ein Agent, eine Seite oder eine Anzahl wirklich filtert
-NO_MAP = {"tips", "strong", "rank", "mates", "today", "util"}
-NO_AGENT = {"rank", "mates", "today"}
+NO_MAP = {"streak", "tips", "strong", "rank", "mates", "today", "util"}
+NO_AGENT = {"streak", "rank", "mates", "today"}
 NO_COUNT = {"tips", "strong", "rank", "mates", "today", "util"}
 WITH_SIDE = {"deaths", "enemy", "weapon", "entry", "sides"}
 
@@ -961,6 +1006,8 @@ def ask(svc, question: str, queue: str = "all", limit: int = 50, topic: str = ""
         more = [r for r in rows if match(r)]
         if len(more) > len(sel):
             sel, base, wider = more, rows, True
+    if top == "streak" and not p["count"] and len(rows) > len(sel):     # Serien sind selten: ganzer Verlauf
+        sel, base, wider = rows, rows, True
     seen = [topic_name(lang, top)]
     if p["map"]:
         seen.append(content.map(p["map"])["name"])
