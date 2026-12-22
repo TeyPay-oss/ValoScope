@@ -48,7 +48,7 @@ WORDS = {
         "streak": "streak:3.5 tilt:3.5 row:2 break:2 pause:2 stop:1.5",
         "time": "when:1.5 time:2 evening:3 morning:3 night:3 weekend:3 weekday:3 hour:2.5 daytime:3",
         "win": "win:1.5 winrate:2.5 lose:1.5 losing:1.5 lost:1.5 loss:1.5 defeat:1.5 victory:1.5 games:.3",
-        "util": "utility:3 util:3 ability:3 abilities:3 smoke:3 flash:3 ult:2.5 ultimate:2.5 lineup:2",
+        "util": "utility:3 util:3 ability:3 abilities:3 smoke:3.5 flash:3.5 ult:2.5 ultimate:2.5 lineup:2 trap:3.5 molly:3.5 recon:3 drone:3 wall:2.5 tripwire:3 turret:3 camera:2.5",
         "value": "kd:3 kda:3 acs:3 adr:3 kast:3 kills:1 damage:2.5 stats:2 average:1 assist:2",
     },
     "de": {
@@ -72,7 +72,7 @@ WORDS = {
         "streak": "serie:3.5 folge:2 hintereinander:3.5 stück:2 aufhören:2.5 pause:3",
         "time": "wann:2 uhrzeit:3 tageszeit:3 abends:3 abend:2.5 morgens:3 nachts:3 nacht:2.5 nachmittag:3 wochenende:3 wochentag:3 mittag:3",
         "win": "gewinn:1.5 gewonnen:1.5 verlier:1.5 verloren:1.5 sieg:1.5 siegquote:2.5 niederlage:1.5 winrate:2.5",
-        "util": "fähigkeit:3 fähigkeiten:3 rauch:2.5 blend:2.5 ulti:2.5 granate:2.5",
+        "util": "fähigkeit:3 fähigkeiten:3 rauch:3 blend:3 ulti:2.5 granate:3 falle:3.5 fallen:3.5 drohne:3 aufklärung:3 pfeil:2.5 kamera:2.5 draht:2.5",
         "value": "schaden:2.5 statistik:2 schnitt:1 durchschnitt:1.5 wert:1 punktzahl:2 vorlage:2",
     },
     "fr": {
@@ -96,7 +96,7 @@ WORDS = {
         "streak": "série:3.5 suite:2.5 pause:3 arrêter:2.5",
         "time": "quand:2 heure:3 soir:2.5 matin:3 nuit:3 weekend:3 après-midi:3",
         "win": "gagne:1.5 gagner:1.5 perd:1.5 perdre:1.5 victoire:1.5 défaite:1.5",
-        "util": "compétence:3 capacité:3 fumée:2.5 ulti:2.5",
+        "util": "compétence:3 capacité:3 fumée:3 fumigène:3.5 piège:3.5 drone:3 ulti:2.5",
         "value": "dégât:2.5 statistique:2 moyenne:1.5",
     },
     "ru": {
@@ -120,7 +120,7 @@ WORDS = {
         "streak": "сери:3.5 подряд:3.5 перерыв:3 тильт:3.5",
         "time": "когда:2 время:2.5 вечер:3 утр:3 ноч:3 выходны:3 днем:2.5",
         "win": "выигр:1.5 проигр:1.5 побед:1.5 пораж:1.5 винрейт:2.5",
-        "util": "умени:3 способност:3 смок:3 флеш:3 ульт:2.5",
+        "util": "умени:3 способност:3 смок:3.5 флеш:3.5 ловушк:3.5 дрон:3 молик:3 ульт:2.5",
         "value": "урон:2.5 статистик:2 средн:1.5 убийств:1",
     },
 }
@@ -332,7 +332,9 @@ def parse(question: str, lang: str, agents: dict, maps: dict, weapons: dict) -> 
     def says(*words):
         return any(sim(t, fold(w)) for t in rest if t for w in words)
 
-    return {"topic": top, "pause": says("pause", "break", "aufhören", "stop", "перерыв", "arrêter", "tilt", "тильт"),
+    kinds = {"smoke": ("smoke", "rauch", "fumée", "fumigène", "смок"), "flash": ("flash", "blend", "флеш"), "trap": ("trap", "falle", "fallen", "draht", "tripwire", "turret", "kamera", "camera", "piège", "ловушк"),
+             "recon": ("recon", "drone", "drohne", "aufklärung", "pfeil", "дрон"), "damage": ("molly", "granate", "молик"), "ult": ("ulti", "ultimate", "ult", "ульт")}
+    return {"topic": top, "util": next((k for k, w in kinds.items() if says(*w)), ""), "pause": says("pause", "break", "aufhören", "stop", "перерыв", "arrêter", "tilt", "тильт"),
             "when": says("wann", "when", "quand", "когда", "steig", "aufstieg", "aufsteig", "rankup", "monter", "апнуть", "promote") or "wann" in rest or "when" in rest,
             "dying": score["deaths"] > 0 or score["enemy"] >= 2, "score": score, "agent": agent, "map": mp, "weapon": weapon, "side": side, "count": count,
             "also": also, "metric": metric, "negative": lose}
@@ -349,10 +351,12 @@ def block(rows: list[dict]) -> dict:
 class Answer:
     """Baut die Antwort. rows: eigene Matches (neu → alt) nach Filter; raw(match_id) liefert die Rohdaten."""
 
-    def __init__(self, svc, p: dict, rows: list[dict], base: list[dict], raw, queue: str):
+    def __init__(self, svc, p: dict, rows: list[dict], base: list[dict], raw, queue: str, limit: int = 50):
         self.svc, self.p, self.rows, self.base, self.raw, self.queue = svc, p, rows, base, raw, queue
+        self.limit = limit
         self.lang, self.content, self.me = svc.lang, svc.content, svc.client.puuid
         self.title, self.lines, self.table, self.link, self.used = "", [], None, None, len(rows)
+        self.replays = False
         self._ev = None
 
     def T(self, key, **kw):
@@ -898,22 +902,123 @@ class Answer:
         self.stat_table(T("Map"), [(self.mapname(k), x) for k, x in sorted(self.groups("map_id").items(), key=lambda m: -m[1]["n"])[:8]])
         self.link = ["profile", "overview"]
 
+    def replay_util(self):
+        """Auswertung der Utility-Seite, passend zur Frage. Ohne genannten Agenten zählt der, der die gefragte Fähigkeit am häufigsten hat."""
+        p, svc = self.p, self.svc
+        page = type(svc).utility.__wrapped__        # ohne Seiten-Cache, der ist für die Utility-Seite selbst
+        limit = p["count"] or max(self.limit, 100)
+        get = lambda a: page(svc, self.queue, limit, a, "", p["side"], p["map"] or "")   # noqa: E731
+        first = get(p["agent"] or "")
+        if first.get("empty") or not p["util"] or p["agent"]:
+            return first
+        for a in first["agents"][:5]:
+            d = first if a["id"] == first["agent_id"] else get(a["id"])
+            if not d.get("empty") and d["summary"]["by_cat"].get(p["util"]):
+                return d
+        return first
+
+    def tip_lines(self, d, titles, limit):
+        """Hinweise der Utility-Seite: erst was schlecht läuft, dann was gut läuft."""
+        T = self.T
+        tips = [t for t in d["summary"]["tips"] if titles is None or t["title"] in titles]
+        tips.sort(key=lambda t: ("bad", "neutral", "good").index(t["tone"]))
+        for t in tips[:limit]:
+            where = "" if self.p["side"] or not t.get("side") else (T("Im Angriff") if t["side"] == "attack" else T("In der Verteidigung")) + ": "
+            self.lines.append(f"{where}{t['title']}. {t['text']}")
+        return tips
+
     def t_util(self):
-        T, N = self.T, self.N
-        d = self.svc.coach(self.p["agent"] or "", self.queue, 100)
+        T, N, p = self.T, self.N, self.p
         self.link = ["analysis", "utility"]
-        c = {x["key"]: x for x in d.get("comparison", [])} if not d.get("empty") else {}
-        u = c.get("util_pr")
+        kind = p["util"]
+        d = self.replay_util() if kind != "ult" else {"empty": True}
+        self.replays = bool(kind and kind != "ult")
+        if d.get("empty") and kind and kind != "ult":
+            self.used = 0
+            self.title = T("Die Replays werden gerade noch ausgewertet") if d.get("reason") == "pending" else T("Das kann ich nur mit Replays beantworten")
+            if d.get("reason") != "pending":
+                self.lines.append(T("Zu dieser Frage gibt es noch kein ausgewertetes Replay. Unter „Utility“ steht, wie du Replays herunterlädst."))
+            return
+        if kind == "smoke":
+            return self.smokes(d)
+        if kind and kind != "ult":
+            return self.util_kind(d, kind)
+        c = self.svc.coach(p["agent"] or "", self.queue, 100)
+        by = {x["key"]: x for x in c.get("comparison", [])} if not c.get("empty") else {}
+        u, o = by.get("util_pr"), by.get("ult_pm")
         if not u or u["me"] is None:
             self.title = T("Dazu sind keine Fähigkeiten-Daten gespeichert")
             return
-        self.used = d["me"]["matches"]
-        self.title = T("{name}: {n} Fähigkeiten pro Runde", name=d["agent"]["name"], n=N(u["me"], 2))
-        if u["ref"] is not None:
-            self.lines.append(T("Vergleich ({who}): {n} pro Runde.", who=d["ref_label"], n=N(u["ref"], 2)))
-        if c["ult_pm"]["me"] is not None:
-            self.lines.append(T("Ultimates pro Match: {n}.", n=N(c["ult_pm"]["me"], 1)))
-        self.lines.append(T("Wo deine Smokes, Flashes und Fallen landen und was sie bringen, steht unter „Utility“. Dafür brauchst du die Replays."))
+        self.used = c["me"]["matches"]
+        name = c["agent"]["name"]
+        if kind == "ult":
+            self.title = T("{name}: {n} Ultimates pro Match", name=name, n=N(o["me"], 1))
+            if o["ref"] is not None:
+                self.lines.append(T("Vergleich ({who}): {n} pro Match.", who=c["ref_label"], n=N(o["ref"], 1)))
+            return
+        if u["ref"]:
+            q = u["me"] / u["ref"]
+            self.title = T("Mit {name} nutzt du weniger Fähigkeiten als andere", name=name) if q < 0.88 else T("Mit {name} nutzt du mehr Fähigkeiten als andere", name=name) if q > 1.12 else \
+                T("Mit {name} nutzt du etwa so viele Fähigkeiten wie andere", name=name)
+            self.lines.append(T("Du: {a} pro Runde, Vergleich ({who}): {b}.", a=N(u["me"], 2), b=N(u["ref"], 2), who=c["ref_label"]))
+        else:
+            self.title = T("{name}: {n} Fähigkeiten pro Runde", name=name, n=N(u["me"], 2))
+        if not d.get("empty") and d["agent_id"] == c["agent_id"]:
+            self.tip_lines(d, None, 3)
+
+    def smokes(self, d):
+        T, N = self.T, self.N
+        sm, name = d["summary"]["smoke"], d["agent"]["name"]
+        self.used = d["summary"]["matches"]
+        if not sm:
+            self.title = T("Mit {name} hast du in deinen Replays keine Smokes gesetzt", name=name)
+            return
+        place = {T("Smokes zu nah am eigenen Team"), T("Smokes ragen aus dem Durchgang")}
+        other = {T("Smokes schließen bündig ab"), T("Tode durch eigene Smokes"), T("Kämpfe an deinen Smokes"),
+                 T("Smokes kommen oft zu spät"), T("Smokes zu früh weg")}
+        tips = self.tip_lines(d, place, 3)
+        bad = any(t["tone"] == "bad" for t in tips)
+        self.title = T("Mit {name} liegen deine Smokes oft zu nah an deinem Team", name=name) if any(t["title"] == T("Smokes zu nah am eigenen Team") for t in tips) else \
+            T("Mit {name} trennen deine Smokes die Teams gut, ragen aber oft aus dem Durchgang", name=name) if bad and sm["between"] >= 55 else \
+            T("Mit {name} ragen deine Smokes oft aus dem Durchgang", name=name) if bad else T("Mit {name} liegen deine Smokes meist gut", name=name) if sm["between"] >= 55 else \
+            T("Mit {name} liegen deine Smokes gemischt", name=name)
+        self.lines.insert(0, T("Von {n} Smokes mit Gefecht in der Runde lagen {a} % zwischen den Teams, {b} % zu nah an deinem Team und {c} % tief beim Gegner.",
+                               n=round(sm["n"] * (1 - sm["nocontact"] / 100)), a=sm["between"], b=sm["own"], c=sm["deep"]))
+        rows, look = [], []
+        for m in d.get("overview", {}).get("maps", []):
+            its = [i for i in m["items"] if i["cat"] == "smoke"]
+            met = [i for i in its if i.get("verdict") != "nocontact"]
+            door = [i for i in its if i.get("edge")]
+            if its:
+                rows.append({"c": [m["name"], str(len(its)), self.pct(sum(1 for i in met if i.get("verdict") == "between"), len(met)),
+                                   f"{sum(1 for i in door if i['edge'] == 'bulge')} / {len(door)}" if door else "–"]})
+            look += [{"match_id": m["ids"][i["match"]], "map_id": m["id"], "round": i["round"] + 1} for i in its if (i.get("edge") == "bulge" or i.get("verdict") == "own")
+                     and (not self.p["side"] or i["side"] == self.p["side"])]
+        self.tip_lines(d, other, 2)
+        if bad and look:
+            seen, first = set(), []
+            for x in look:      # je Runde nur ein Link
+                if (x["match_id"], x["round"]) not in seen:
+                    seen.add((x["match_id"], x["round"]))
+                    first.append(x)
+            self.lines.append(self.look(first))
+        if rows and not self.p["side"]:
+            self.table = {"cols": [T("Map"), "Smokes", T("zwischen den Teams"), T("ragen heraus")], "rows": rows[:8]}
+
+    def util_kind(self, d, kind):
+        T, N = self.T, self.N
+        name, im = d["agent"]["name"], d["summary"]["impact"].get(kind)
+        self.used = d["summary"]["matches"]
+        label = d["cat_names"][kind]
+        if not im:
+            self.title = T("Mit {name} gibt es dazu nichts in deinen Replays: {cat}", name=name, cat=label)
+            return
+        self.title = T("{cat} mit {name}: Bei {p} % folgt ein Kill deines Teams in der Nähe", cat=label, name=name, p=im["rate"])
+        self.lines.append(T("Du setzt {r} pro Runde ein, insgesamt {n}.", r=N(im["per_round"], 2), n=im["n"]) + (
+            " " + T("Meistens etwa {s} s nach Rundenbeginn.", s=N(im["median_rt"])) if im["median_rt"] > 0 else ""))
+        titles = {"flash": {T("Flashes und Concussions")}, "recon": {T("Aufklärung"), T("Immer dieselbe Stelle")}, "damage": {T("Schadens-Utility sitzt")},
+                  "trap": {T("Fallen bringen wenig"), T("Fallen an guten Stellen"), T("Immer dieselbe Stelle"), T("Gestorben, bevor deine Utility wirkt"), T("Deine Fallen arbeiten für dich"), T("Flanke im Angriff offen")}}
+        self.tip_lines(d, titles.get(kind, set()), 3)
 
     def t_value(self):
         T, N, p = self.T, self.N, self.p
@@ -937,7 +1042,7 @@ class Answer:
     def run(self) -> dict:
         self.gloss = ""
         getattr(self, "t_" + self.p["topic"])()
-        return {"title": self.title, "lines": self.lines, "table": self.table, "link": self.link, "used": self.used, "gloss": self.gloss}
+        return {"title": self.title, "lines": self.lines, "table": self.table, "link": self.link, "used": self.used, "replays": self.replays, "gloss": self.gloss}
 
 
 def topic_name(lang: str, topic: str) -> str:
@@ -950,10 +1055,10 @@ def topic_name(lang: str, topic: str) -> str:
 
 
 # Themen, bei denen eine genannte Map oder ein Agent, eine Seite oder eine Anzahl wirklich filtert
-NO_MAP = {"streak", "tips", "strong", "rank", "mates", "today", "util"}
+NO_MAP = {"streak", "tips", "strong", "rank", "mates", "today"}
 NO_AGENT = {"streak", "rank", "mates", "today"}
-NO_COUNT = {"tips", "strong", "rank", "mates", "today", "util"}
-WITH_SIDE = {"deaths", "enemy", "weapon", "entry", "sides"}
+NO_COUNT = {"tips", "strong", "rank", "mates", "today"}
+WITH_SIDE = {"deaths", "enemy", "weapon", "entry", "sides", "util"}
 
 
 def ask(svc, question: str, queue: str = "all", limit: int = 50, topic: str = "") -> dict:
@@ -1009,6 +1114,9 @@ def ask(svc, question: str, queue: str = "all", limit: int = 50, topic: str = ""
     if top == "streak" and not p["count"] and len(rows) > len(sel):     # Serien sind selten: ganzer Verlauf
         sel, base, wider = rows, rows, True
     seen = [topic_name(lang, top)]
+    if top == "util" and p["util"]:
+        from .utility import CAT_LABEL
+        seen[0] = tr(lang, CAT_LABEL[p["util"]])
     if p["map"]:
         seen.append(content.map(p["map"])["name"])
     if p["agent"] or p["enemy"]:
@@ -1023,8 +1131,10 @@ def ask(svc, question: str, queue: str = "all", limit: int = 50, topic: str = ""
     if not sel:
         return dict(out, title=T("Dazu ist noch kein Match gespeichert"), lines=[T("Prüf oben den Modus oder wähl mehr Matches aus.")],
                     table=None, link=None, basis="", few=False, gloss="")
-    res = Answer(svc, p, sel, base, lambda i: svc.raw_match(i), queue).run()
-    used = res.pop("used")
+    res = Answer(svc, p, sel, base, lambda i: svc.raw_match(i), queue, limit).run()
+    used, replays = res.pop("used"), res.pop("replays")
     mode = T("alle Modi") if queue == "all" else svc.qn(queue)
-    basis = (T("Grundlage: {n} Matches aus deinem ganzen Verlauf, {mode}.", n=used, mode=mode) if wider else T("Grundlage: {n} Matches, {mode}.", n=used, mode=mode)) if used > 1 else ""
-    return dict(out, **res, basis=basis, few=1 < used < FEW)
+    show = used > 1 or used == 1 and top != "last"
+    basis = "" if not show else T("Grundlage: {n} Matches mit Replay, {mode}.", n=used, mode=mode) if replays and used > 1 else T("Grundlage: 1 Match, {mode}.", mode=mode) if used == 1 else \
+        T("Grundlage: {n} Matches aus deinem ganzen Verlauf, {mode}.", n=used, mode=mode) if wider else T("Grundlage: {n} Matches, {mode}.", n=used, mode=mode)
+    return dict(out, **res, basis=basis, few=show and used < FEW)

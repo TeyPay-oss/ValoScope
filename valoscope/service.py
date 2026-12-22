@@ -987,7 +987,7 @@ class Service:
         return out
 
     @cached_page
-    def utility(self, queue: str = "all", limit: int = 50, agent_id: str = "", match_id: str = "", side: str = "") -> dict:
+    def utility(self, queue: str = "all", limit: int = 50, agent_id: str = "", match_id: str = "", side: str = "", map_id: str = "") -> dict:
         from .utility import CAT_LABEL, evaluate, summarize
         me = self.client.puuid
         idx = self.replay_index()
@@ -1007,6 +1007,9 @@ class Service:
         if queue != "all":
             where += " AND m.queue=?"
             args.append(queue)
+        if map_id:
+            where += " AND lower(m.map_id)=?"
+            args.append(map_id)
         rows = self.db.q(f"SELECT m.match_id, m.map_id, m.start_ms, m.queue, m.score_red, m.score_blue,"
                          f" mp.agent, mp.team, mp.won, mp.kills, mp.deaths, mp.assists FROM match_players mp"
                          f" JOIN matches m USING(match_id) WHERE {where} ORDER BY m.start_ms DESC LIMIT ?",
@@ -1054,6 +1057,7 @@ class Service:
                     self._ev_cache[ekey] = ev
             if not ev:
                 continue
+            ev["mid"] = r["match_id"]
             evals.append(ev)
             if r["match_id"] == match_id:
                 detail = self._utility_detail(ev, md, me, r)
@@ -1151,7 +1155,7 @@ class Service:
         for map_id, evs in by_map.items():
             items = self._name_items([dict(_slim(it), match=i) for i, ev in enumerate(evs) for it in ev["items"]
                                       if it["mine"]])
-            maps.append(dict(self._map_info(map_id), matches=len(evs), items=items))
+            maps.append(dict(self._map_info(map_id), matches=len(evs), ids=[ev["mid"] for ev in evs], items=items))
         maps.sort(key=lambda m: -m["matches"])
         return {"maps": maps}
 
