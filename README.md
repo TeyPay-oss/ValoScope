@@ -19,12 +19,12 @@ ValoScope was built with AI. The idea, the direction, the testing in real matche
 <table>
 <tr><td width="50%"><a href="docs/screenshots/en-live.jpg"><img src="docs/screenshots/en-live.jpg" alt="Live match with win chance and team scouting"></a><br><sub>Live match with win chance and team scouting</sub></td><td width="50%"><a href="docs/screenshots/en-recap.jpg"><img src="docs/screenshots/en-recap.jpg" alt="Recap after the match"></a><br><sub>Recap after the match</sub></td></tr>
 <tr><td width="50%"><a href="docs/screenshots/en-stats.jpg"><img src="docs/screenshots/en-stats.jpg" alt="Stats with RR history and streaks"></a><br><sub>Stats with RR history and streaks</sub></td><td width="50%"><a href="docs/screenshots/en-coach.jpg"><img src="docs/screenshots/en-coach.jpg" alt="Coach tips per agent"></a><br><sub>Coach tips per agent</sub></td></tr>
-<tr><td width="50%"><a href="docs/screenshots/en-deaths.jpg"><img src="docs/screenshots/en-deaths.jpg" alt="Death map"></a><br><sub>Death map</sub></td><td width="50%"><a href="docs/screenshots/en-utility.jpg"><img src="docs/screenshots/en-utility.jpg" alt="Smokes and utility from replays"></a><br><sub>Smokes and utility from replays</sub></td></tr>
+<tr><td width="50%"><a href="docs/screenshots/en-play.jpg"><img src="docs/screenshots/en-play.jpg" alt="Replaying a match on the minimap"></a><br><sub>Replaying a match on the minimap</sub></td><td width="50%"><a href="docs/screenshots/en-utility.jpg"><img src="docs/screenshots/en-utility.jpg" alt="Smokes and utility from replays"></a><br><sub>Smokes and utility from replays</sub></td></tr>
 </table>
 
 ### Features
 
-Layout: **Live** · **Stats** (Overview, Matches, Teammates, Hall of Fame) · **Analysis** (Coach, Deaths, Utility, Win chance) · overlay button · gear icon for settings. Mode and match filters apply to Stats and Analysis.
+Layout: **Live** · **Matches** (your match list; a click opens a match with Overview, Play, Deaths and Utility) · **Coach** (Tips, Deaths and Utility across all matches) · **Stats** (Overview, Teammates, Hall of Fame, Win chance) · overlay button · gear icon for settings. Mode and match filters apply to everything except a single opened match.
 
 **Live match** (agent select and in game)
 - Rank, RR, leaderboard position, peak rank with act, win rate in the current act
@@ -51,7 +51,7 @@ Layout: **Live** · **Stats** (Overview, Matches, Teammates, Hall of Fame) · **
 **Win chance** (during the match)
 - Estimated win probability for your team vs. the enemy, built from average rank, momentum (wins in each player's last 5 matches, extra weight for losing streaks), act win rate and form from scouting (K/D vs. their lobbies)
 - Every factor is listed with its effect in percentage points, so you can see why. Deliberately conservative (20–80 %), because a single match has a lot of chance.
-- ValoScope saves the win chance of each match and later compares it with the result (Analysis → Win chance): how often the favourite won, whether e.g. "60 %" really means about 60 % wins, and which factors were right. Can be hidden in the settings.
+- ValoScope saves the win chance of each match and later compares it with the result (Stats → Win chance): how often the favourite won, whether e.g. "60 %" really means about 60 % wins, and which factors were right. Can be hidden in the settings.
 
 **Enemy and team scouting** (optional, enable in settings)
 - During a match, loads each enemy's recent matches (3–10, configurable) and compares them with all other players in those matches – roughly at their rank
@@ -247,12 +247,12 @@ ValoScope ist mit KI entstanden. Die Idee, die Richtung, das Testen in echten Ma
 <table>
 <tr><td width="50%"><a href="docs/screenshots/de-live.jpg"><img src="docs/screenshots/de-live.jpg" alt="Live-Match mit Siegchance und Team-Scouting"></a><br><sub>Live-Match mit Siegchance und Team-Scouting</sub></td><td width="50%"><a href="docs/screenshots/de-recap.jpg"><img src="docs/screenshots/de-recap.jpg" alt="Rückblick nach dem Match"></a><br><sub>Rückblick nach dem Match</sub></td></tr>
 <tr><td width="50%"><a href="docs/screenshots/de-stats.jpg"><img src="docs/screenshots/de-stats.jpg" alt="Statistik mit RR-Verlauf und Serien"></a><br><sub>Statistik mit RR-Verlauf und Serien</sub></td><td width="50%"><a href="docs/screenshots/de-coach.jpg"><img src="docs/screenshots/de-coach.jpg" alt="Coach-Tipps pro Agent"></a><br><sub>Coach-Tipps pro Agent</sub></td></tr>
-<tr><td width="50%"><a href="docs/screenshots/de-deaths.jpg"><img src="docs/screenshots/de-deaths.jpg" alt="Todes-Karte"></a><br><sub>Todes-Karte</sub></td><td width="50%"><a href="docs/screenshots/de-utility.jpg"><img src="docs/screenshots/de-utility.jpg" alt="Smokes und Utility aus Replays"></a><br><sub>Smokes und Utility aus Replays</sub></td></tr>
+<tr><td width="50%"><a href="docs/screenshots/de-play.jpg"><img src="docs/screenshots/de-play.jpg" alt="Match abspielen auf der Minimap"></a><br><sub>Match abspielen auf der Minimap</sub></td><td width="50%"><a href="docs/screenshots/de-utility.jpg"><img src="docs/screenshots/de-utility.jpg" alt="Smokes und Utility aus Replays"></a><br><sub>Smokes und Utility aus Replays</sub></td></tr>
 </table>
 
 ### Was es kann
 
-Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler, Ruhmeshalle) · **Analyse** (Coach, Tode, Utility, Siegchance) · Overlay-Knopf · Zahnrad für Einstellungen. Modus- und Match-Filter gelten global für Statistik und Analyse.
+Aufbau: **Live** · **Matches** (deine Match-Liste; ein Klick öffnet ein Match mit Übersicht, Abspielen, Tode und Utility) · **Coach** (Tipps, Tode und Utility über alle Matches) · **Statistik** (Übersicht, Mitspieler, Ruhmeshalle, Siegchance) · Overlay-Knopf · Zahnrad für Einstellungen. Modus- und Match-Filter gelten überall außer in einem einzelnen geöffneten Match.
 
 **Live-Match** (Agentenauswahl und laufendes Spiel)
 - Rang, RR, Leaderboard-Platz, Peak-Rang mit Act, Winrate im aktuellen Act
@@ -279,7 +279,7 @@ Aufbau: **Live** · **Statistik** (Übersicht, Matches, Mitspieler, Ruhmeshalle)
 **Siegchance** (im laufenden Match)
 - Geschätzte Siegwahrscheinlichkeit für dein Team gegen den Gegner aus Ø-Rang, Momentum (Siege in den letzten 5 Matches jedes Spielers, Niederlagenserien zählen extra), Siegquote im Act und Form aus dem Scouting (K/D im Vergleich zur eigenen Lobby)
 - Jeder Faktor steht mit seinem Einfluss in Prozentpunkten daneben. Bewusst zurückhaltend (20–80 %), weil ein einzelnes Match viel Zufall hat.
-- ValoScope speichert die Siegchance jedes Matches und vergleicht sie später mit dem Ergebnis (Analyse → Siegchance): wie oft der Favorit gewann, ob z. B. „60 %“ wirklich etwa 60 % Siege bedeutet und welche Faktoren richtig lagen. In den Einstellungen ausblendbar.
+- ValoScope speichert die Siegchance jedes Matches und vergleicht sie später mit dem Ergebnis (Statistik → Siegchance): wie oft der Favorit gewann, ob z. B. „60 %“ wirklich etwa 60 % Siege bedeutet und welche Faktoren richtig lagen. In den Einstellungen ausblendbar.
 
 **Gegner- und Team-Scouting** (optional, in den Einstellungen einschalten)
 - Lädt im laufenden Match die letzten Matches jedes Gegners (3–10, einstellbar) und vergleicht ihn mit allen anderen Spielern aus diesen Matches, also ungefähr auf seinem Rang

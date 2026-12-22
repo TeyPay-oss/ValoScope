@@ -943,3 +943,20 @@ div.modal-action { display: flex; gap: 8px; }
 .pb-spike circle { fill: rgba(245, 211, 74, .18); stroke: var(--signal); stroke-width: .4; } .pb-spike path { fill: var(--signal); }
 .pb-spike.off circle { stroke: var(--ally); fill: rgba(69, 214, 196, .18); } .pb-spike.off path { fill: var(--ally); }
 @media (max-width: 860px) { .pb-main { grid-template-columns: 1fr; } .pb-map { width: 100%; } }
+
+/* Seite eines Matches */
+.hidden.m-back, .hidden.minfo, .hidden.gfilters, .hidden.subnav { display: none; }
+.minfo { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 15px; white-space: nowrap; }
+.minfo .icon-btn { font-size: 18px; line-height: 1; } .minfo .icon-btn:disabled { opacity: .3; cursor: default; }
+.m-line { display: flex; align-items: baseline; gap: 12px; } .m-line b { font-family: var(--display); font-weight: 600; font-size: 24px; }
+.m-line + .rounds { margin: 12px 0 8px; } .m-hint { font-size: 13px; }
+.rounds button.w:hover, .rounds button.l:hover { filter: brightness(1.5); }
+.m-tables .team-title.enemy { margin-top: 22px; }
+button.cl-chip { border: 0; font: inherit; font-size: 14px; color: inherit; cursor: pointer; } button.cl-chip:hover { background: var(--slate-3); }
+.tl-row.link { cursor: pointer; }
+.mrow { grid-template-columns: 4px 230px 80px repeat(5, 90px) 1fr 36px; }
+.m-play { grid-column: 10; grid-row: 1; width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--slate-3); background: none; color: var(--text-secondary); font-size: 12px; cursor: pointer; }
+.m-play:hover { background: var(--signal); border-color: var(--signal); color: #10151f; }
+.pb-rounds { margin-top: 0; }
+.pb-map { width: min(calc(100vh - 330px), 58vw); }
+.i-text .link-btn { font-size: inherit; }

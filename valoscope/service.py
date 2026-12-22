@@ -51,7 +51,8 @@ def cached_page(fn):
         key = (name, args, self.lang)
         with self._page_guard:
             lock = self._page_locks.setdefault(key, threading.Lock())
-            if name != "deaths" or not args[2:3] or not args[2]:     # einzelne Matches nicht vorberechnen
+            pos = {"deaths": 2, "utility": 3}.get(name)
+            if pos is None or not args[pos:pos + 1] or not args[pos]:     # einzelne Matches nicht vorberechnen
                 self._page_args[name] = args
         with lock:      # gleiche Anfrage nicht doppelt rechnen
             version = self._page_version(name)
@@ -1015,6 +1016,10 @@ class Service:
             agents[(r["agent"] or "").lower()] += 1
         if not agents:
             return dict(base, empty=True, reason="nomatch")
+        if match_id:        # Seite eines Matches: der dort gespielte Agent zählt
+            agent_id = next(((r["agent"] or "").lower() for r in rows if r["match_id"] == match_id), "")
+            if not agent_id:
+                return dict(base, empty=True, reason="noreplay")
         if not agent_id or agent_id not in agents:
             agent_id = max(agents, key=agents.get)
         agent_list = [{"id": a, "agent": self.content.agent(a), "n": n}
@@ -1022,7 +1027,7 @@ class Service:
 
         evals, options, detail, detail_ev = [], [], None, None
         for r in rows:
-            if (r["agent"] or "").lower() != agent_id:
+            if (r["agent"] or "").lower() != agent_id or (match_id and r["match_id"] != match_id):
                 continue
             cached = self.db.replay_state(r["match_id"])
             mine = r["score_red"] if r["team"] == "Red" else r["score_blue"]

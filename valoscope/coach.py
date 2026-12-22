@@ -133,9 +133,9 @@ def build(raws: list, me: str, agent_id: str, content, lang: str = "de", lead=No
         insights.append({"kind": kind, "title": title, "text": text, "key": key, "weight": weight, "side": side})
 
     def where(items):
-        """Die letzten Fälle zum Nachschauen im Replay (raws sind neu → alt sortiert)."""
+        """Die letzten Fälle zum Nachschauen (raws sind neu → alt sortiert). [[match:runde|Text]] macht die Oberfläche zum Knopf."""
         return " " + T("Zum Nachschauen: {list}.", list=", ".join(
-            T("{map} Runde {r}", map=content.map(i["map_id"])["name"], r=i["round"]) for i in items[:3]))
+            f"[[{i['match_id']}:{i['round']}|" + T("{map} Runde {r}", map=content.map(i["map_id"])["name"], r=i["round"]) + "]]" for i in items[:3]))
 
     side_deaths = {s: [d for d in events["deaths"] if d["side"] == s] for s in ("attack", "defense")}
 

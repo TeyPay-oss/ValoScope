@@ -143,6 +143,6 @@ def rotations(md: dict, me: str, sites: dict, lead=None) -> list[dict]:
         left = d1 - d0 >= 20 and d1 >= 30 and not (ahead is not None and ahead > PUSH_M)
         pos = at_plant or ({} if dead else snap)
         mates = sum(1 for s, p in pos.items() if s != me and players.get(s) == players[me] and math.dist(p, spot) <= 3500)
-        out.append({"round": n + 1, "map_id": map_id, "site": name, "left": left, "empty": bool(pos) and mates == 0,
+        out.append({"round": n + 1, "map_id": map_id, "match_id": (md.get("matchInfo") or {}).get("matchId", ""), "site": name, "left": left, "empty": bool(pos) and mates == 0,
                     "won": rnd.get("winningTeam") == players[me]})
     return out
