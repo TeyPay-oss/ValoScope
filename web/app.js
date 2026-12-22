@@ -1901,7 +1901,7 @@ function bindCoach(v) {
 }
 
 // ================================================================== Coach: Fragen (ohne KI, siehe valoscope/ask.py)
-const askExamples = () => [t("Warum sterbe ich so oft?"), t("Welche Map sollte ich bannen?"), t("Mit wem gewinne ich am meisten?"), t("Werde ich besser?"), t("Wann steige ich auf?"),
+const askExamples = () => [t("Warum sterbe ich so oft?"), t("Auf welcher Map bin ich am schlechtesten?"), t("Mit wem gewinne ich am meisten?"), t("Werde ich besser?"), t("Wann steige ich auf?"),
   t("Was soll ich üben?"), t("Welche Waffe tötet mich am häufigsten?"), t("Soll ich nach zwei Niederlagen eine Pause machen?")];
 const askChips = (list) => `<div class="ask-chips">${list.map((q) => `<button class="btn ghost" data-ask="${esc(q)}">${esc(q)}</button>`).join("")}</div>`;
 function askTable(tb) {

@@ -17,6 +17,10 @@ CASES = [
     # sauber geschrieben
     ("de", "Warum verliere ich auf Haven so oft?", "map", {"map": "Haven"}),
     ("de", "Welche Map sollte ich bannen?", "map", {}),
+    ("de", "Auf welcher Map bin ich am schlechtesten?", "map", {}),
+    ("en", "What is my worst map?", "map", {}),
+    ("fr", "Quelle est ma pire carte ?", "map", {}),
+    ("ru", "Какая у меня худшая карта?", "map", {}),
     ("de", "Was ist meine beste Karte?", "map", {}),
     ("de", "Welcher Agent läuft bei mir am besten?", "agent", {}),
     ("de", "Wie gut bin ich mit Jett?", "agent", {"agent": "Jett"}),

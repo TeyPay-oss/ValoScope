@@ -257,7 +257,7 @@ window.I18N = {
   "Das habe ich nicht verstanden": ["I didn't understand that", "Je n'ai pas compris", "Не удалось понять вопрос"],
   "Frag nach Maps, Agenten, Waffen, Toden, Clutches, Rang, Mitspielern oder deiner Entwicklung. Zum Beispiel:": ["Ask about maps, agents, weapons, deaths, clutches, rank, teammates or your progress. For example:", "Demande sur les cartes, agents, armes, morts, clutchs, rang, coéquipiers ou ta progression. Par exemple :", "Спроси о картах, агентах, оружии, смертях, клатчах, ранге, тиммейтах или прогрессе. Например:"],
   "Warum sterbe ich so oft?": ["Why do I die so often?", "Pourquoi je meurs si souvent ?", "Почему я так часто умираю?"],
-  "Welche Map sollte ich bannen?": ["Which map should I ban?", "Quelle carte devrais-je bannir ?", "Какую карту мне банить?"],
+  "Auf welcher Map bin ich am schlechtesten?": ["What is my worst map?", "Quelle est ma pire carte ?", "Какая у меня худшая карта?"],
   "Mit wem gewinne ich am meisten?": ["Which teammate do I win most with?", "Avec qui je gagne le plus ?", "С кем я чаще всего выигрываю?"],
   "Werde ich besser?": ["Am I getting better?", "Est-ce que je progresse ?", "Есть ли у меня прогресс?"],
   "Wann steige ich auf?": ["When do I rank up?", "Quand vais-je monter de rang ?", "Когда я апну ранг?"],
