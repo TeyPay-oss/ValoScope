@@ -1,23 +1,17 @@
-## ValoScope 0.5.6
+## ValoScope 0.5.7
 
-### New layout
-- **Matches** is now its own section. A click opens a match with everything in one place: Overview, Play, Deaths and Utility. At the top right you switch to the newer or older match.
-- **Coach** holds tips and tasks, plus Deaths and Utility across all matches.
-- **Stats** holds Overview, Teammates, Hall of Fame and Win chance. **Live** is unchanged.
+### Ask your matches
+- New tab **Coach → Ask**: type a question such as "why do I lose on Haven?" or "who do I win most with?" and get an answer worked out from your saved matches. No AI, and your question never leaves your PC.
+- Covers 22 topics, including maps, agents, weapons, deaths, clutches, rank, teammates, progress and what to practice. You can narrow it down with a map, an agent or "last 20 matches".
+- Small typos are usually fine. The answer shows how your question was understood and offers other readings.
+- Rounds and matches in an answer are links, many of them straight into the player.
 
-### Quicker to replay
-- Every row in the match list has a ▶ button that starts right away.
-- A click on a round in a match overview, or in its Deaths tab, plays that round.
-- Rounds the Coach suggests for review are now links to exactly that round.
-- "Back" or Esc takes you back to where you came from.
-
-The match drop-downs on the Deaths and Utility pages are gone, open the match under Matches instead.
+### Replay file
+- Under Matches → Play, **Show replay file** opens the folder with that match's .vrf file selected.
 
 ### Deutsch
-- **Matches** ist jetzt ein eigener Bereich. Ein Klick öffnet ein Match mit allem an einem Ort: Übersicht, Abspielen, Tode und Utility. Oben rechts wechselst du zum neueren oder älteren Match.
-- **Coach** enthält Tipps und Aufgaben, dazu Tode und Utility über alle Matches.
-- **Statistik** enthält Übersicht, Mitspieler, Ruhmeshalle und Siegchance. **Live** bleibt unverändert.
-- **Schneller abspielen**: Jede Zeile in der Match-Liste hat einen ▶-Knopf, der sofort startet. In der Übersicht eines Matches und unter „Tode“ spielt ein Klick auf eine Runde genau diese ab.
-- **Coach**: Runden zum Nachschauen sind jetzt Links direkt zur Runde.
-- „Zurück“ oder Esc bringt dich dorthin, wo du herkamst.
-- Die Match-Auswahllisten auf den Seiten Tode und Utility sind weg, öffne das Match stattdessen unter Matches.
+- **Fragen**: Neuer Reiter unter Coach → Fragen. Tipp zum Beispiel „Warum verliere ich auf Haven?“ oder „Mit wem gewinne ich am meisten?“ ein, und du bekommst eine Antwort, die aus deinen gespeicherten Matches berechnet ist. Ohne KI, und deine Frage verlässt deinen PC nicht.
+- Es gibt 22 Themen, darunter Maps, Agenten, Waffen, Tode, Clutches, Rang, Mitspieler, Entwicklung und was du üben kannst. Mit einer Map, einem Agenten oder „letzte 20 Matches“ grenzt du die Frage ein.
+- Kleine Tippfehler stören meistens nicht. Die Antwort zeigt, wie die Frage verstanden wurde, und bietet andere Deutungen an.
+- Runden und Matches in einer Antwort sind Links, viele davon direkt in den Player.
+- **Replay-Datei zeigen**: Der Knopf unter Matches → Abspielen öffnet den Ordner und markiert die .vrf-Datei dieses Matches.
