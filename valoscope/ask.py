@@ -37,7 +37,7 @@ WORDS = {
         "sides": "attack:2 attacker:2 defense:2 defence:2 defend:2 side:2",
         "clutch": "clutch:4 1vx:4 lastalive:3",
         "rank": "rank:3 rr:3 elo:3 rankup:3 radiant:2 immortal:2 ascendant:2 diamond:2 promote:2",
-        "mates": "teammate:3 mate:3 duo:3 friend:3 party:3 premade:3 stack:2 solo:3 queue:1",
+        "mates": "teammate:3 mate:3 duo:3 friend:3 party:3 premade:3 stack:2 solo:3 queue:1 fault:3 blame:3 carry:3 my team:2.5 team:1.5",
         "trend": "better:1 improve:1.5 improving:2.5 improved:2.5 progress:3 trend:3 worse:1 form:2 development:3 lately:1.5 getting:1.5",
         "tips": "tip:3 practice:3 practise:3 train:3 improve:2 weakness:3 mistake:3 wrong:2.5 advice:3 learn:2 work:1.5 should:.5 coach:2 focus:2",
         "strong": "strength:3 strong:2.5 good:1 good at:2 strongest:3",
@@ -61,7 +61,7 @@ WORDS = {
         "sides": "angriff:2 angreif:2 verteidig:2 seite:2 deff:2.5 defensiv:2.5 offensiv:2.5",
         "clutch": "letzter:2 alleine übrig:3 allein:1",
         "rank": "rang:3 aufsteig:3 steig:2.5 aufstieg:3 absteig:3 abstieg:3 punkte:1.5 diamant:2 unsterblich:2 elo:3 liga:2",
-        "mates": "mitspieler:3 freund:3 kumpel:3 zusammen:2.5 mit wem:3.5 gruppe:2.5 allein:2 alleine:2 kollege:3 team:1",
+        "mates": "mitspieler:3 freund:3 kumpel:3 zusammen:2.5 mit wem:3.5 gruppe:2.5 allein:2 alleine:2 kollege:3 team:1.5 im team:2.5 mein team:2.5 schuld:3 randoms:3 liegt es an:2",
         "trend": "besser:1 verbessert:2.5 entwickl:3 entwicklung:3 fortschritt:3 verlauf:2.5 schlechter:1.5 geworden:2 werde ich:2 form:2 zuletzt:1.5",
         "tips": "tipp:3 üben:3 trainier:3 verbessern:3 schwäche:3 schwach:2 fehler:3 falsch:2.5 lernen:2.5 arbeiten:2.5 ändern:2 sollte:.5 achten:2 rat:2",
         "strong": "stärke:3 stärken:3 stark:2.5 gut:1 gut kann:2",
@@ -85,7 +85,7 @@ WORDS = {
         "sides": "attaque:2 défense:2 défend:2 côté:2",
         "clutch": "dernier vivant:3 seul:1",
         "rank": "rang:3 monter:2.5 classement:2.5 rank:3",
-        "mates": "coéquipier:3 ami:2.5 avec qui:3.5 groupe:2.5 seul:2 solo:3 ensemble:2.5",
+        "mates": "coéquipier:3 ami:2.5 avec qui:3.5 groupe:2.5 seul:2 solo:3 ensemble:2.5 équipe:2.5 faute:2.5",
         "trend": "progress:3 mieux:1 amélior:1.5 évolution:3 forme:2 pire:1.5 derni:.5",
         "tips": "conseil:3 entraîn:3 travailler:3 améliorer:3 faiblesse:3 erreur:3 apprendre:2.5",
         "strong": "force:3 fort:2.5 bon:1",
@@ -109,7 +109,7 @@ WORDS = {
         "sides": "атак:2 защит:2 оборон:2 сторон:2",
         "clutch": "клатч:4 последним:2",
         "rank": "ранг:3 звани:2.5 рейтинг:2.5 апнуть:3 поднять:2 рр:3",
-        "mates": "тиммейт:3 друг:2.5 друз:3 с кем:3.5 вместе:2.5 пати:3 соло:3 один:1",
+        "mates": "тиммейт:3 друг:2.5 друз:3 с кем:3.5 вместе:2.5 пати:3 соло:3 один:1 команд:2.5 виноват:3 вина:3",
         "trend": "прогресс:3 лучше:1 улучша:1.5 динамик:3 форм:2 хуже:1.5 развити:3 становлюсь:2",
         "tips": "совет:3 трениров:3 улучшить:3 слабост:3 слаб:2 ошибк:3 учить:2.5 работать:2.5",
         "strong": "сильн:3 хорош:1",
@@ -334,7 +334,9 @@ def parse(question: str, lang: str, agents: dict, maps: dict, weapons: dict) -> 
 
     kinds = {"smoke": ("smoke", "rauch", "fumée", "fumigène", "смок"), "flash": ("flash", "blend", "флеш"), "trap": ("trap", "falle", "fallen", "draht", "tripwire", "turret", "kamera", "camera", "piège", "ловушк"),
              "recon": ("recon", "drone", "drohne", "aufklärung", "pfeil", "дрон"), "damage": ("molly", "granate", "молик"), "ult": ("ulti", "ultimate", "ult", "ульт")}
-    return {"topic": top, "util": next((k for k, w in kinds.items() if says(*w)), ""), "pause": says("pause", "break", "aufhören", "stop", "перерыв", "arrêter", "tilt", "тильт"),
+    blame = says("problem", "schuld", "fault", "blame", "carry", "schwächer", "schwach", "stärker", "stärkst", "faute", "problème", "weaker", "stronger", "виноват", "вина", "проблем", "слабе", "сильне") \
+        or bool({fold(w) for w in ("besser", "schlechter", "better", "worse", "liegt", "im", "meilleur", "лучше", "хуже")} & set(rest))
+    return {"topic": top, "blame": blame, "util": next((k for k, w in kinds.items() if says(*w)), ""), "pause": says("pause", "break", "aufhören", "stop", "перерыв", "arrêter", "tilt", "тильт"),
             "when": says("wann", "when", "quand", "когда", "steig", "aufstieg", "aufsteig", "rankup", "monter", "апнуть", "promote") or "wann" in rest or "when" in rest,
             "dying": score["deaths"] > 0 or score["enemy"] >= 2, "score": score, "agent": agent, "map": mp, "weapon": weapon, "side": side, "count": count,
             "also": also, "metric": metric, "negative": lose}
@@ -717,7 +719,9 @@ class Answer:
 
     def t_mates(self):
         T, N = self.T, self.N
-        d = self.svc.teammates(self.queue, 200)
+        if self.p["blame"]:
+            return self.t_blame()
+        d = self.svc.teammates(self.queue, self.p["count"] or 200)
         party = [c for c in d.get("party", []) if c["name"]] if not d.get("empty") else []
         self.used = d.get("matches", 0)
         if not party:
@@ -734,9 +738,79 @@ class Answer:
             self.title = T("Am meisten spielst du mit {name}", name=party[0]["name"])
         if d.get("solo"):
             self.lines.append(T("Allein gewinnst du {wr} % ({n} Matches), insgesamt {all} %.", wr=d["solo"]["wr"], n=d["solo"]["n"], all=d["overall"]["wr"]))
-        self.table = {"cols": [T("Mitspieler"), T("Spiele"), T("Siege"), T("deine K/D")],
-                      "rows": [{"c": [c["name"], str(c["together"]), f"{c['wr_with']} %", N(c["my_stats"]["kd"], 2)]} for c in party[:8]]}
+        self.mate_table(party)
         self.link = ["profile", "mates"]
+
+    def mate_table(self, party):
+        """Beide Seiten in denselben Matches, sonst wäre der Vergleich unfair."""
+        T, N = self.T, self.N
+        self.table = {"cols": [T("Mitspieler"), T("Spiele"), T("Siege"), T("ACS Mitspieler"), T("dein ACS"), T("K/D Mitspieler"), T("deine K/D")],
+                      "rows": [{"c": [c["name"], str(c["together"]), f"{c['wr_with']} %", N(c["their_stats"]["acs"]), N(c["my_stats"]["acs"]),
+                                      N(c["their_stats"]["kd"], 2), N(c["my_stats"]["kd"], 2)]} for c in party[:8]]}
+
+    def t_blame(self):
+        """Liegt es an den Mitspielern? Ich, meine Mitspieler und die Gegner im Vergleich, dazu mein Platz im Team."""
+        T, N = self.T, self.N
+        self.link = ["profile", "mates"]
+        mine = {r["match_id"]: r for r in self.rows}
+        ids, by = list(mine), defaultdict(list)
+        for i in range(0, len(ids), 500):
+            part = ids[i:i + 500]
+            for o in self.svc.db.q(f"SELECT * FROM match_players WHERE match_id IN ({','.join('?' * len(part))})", part):
+                by[o["match_id"]].append(o)
+        acs = lambda o: o["score"] / max(o["rounds"], 1)   # noqa: E731
+        groups = {k: [] for k in ("me", "mates", "foes", "party", "random", "me_l", "mates_l", "foes_l")}
+        places, places_l = [], []
+        for mid, r in mine.items():
+            team = [o for o in by[mid] if o["team"] == r["team"] and o["puuid"] != self.me]
+            foes = [o for o in by[mid] if o["team"] != r["team"]]
+            if not team or not foes or len(foes) > 5:       # Deathmatch und Ähnliches hat keine Teams
+                continue
+            lost = not r["won"] and r["score_red"] != r["score_blue"]
+            place = 1 + sum(1 for o in team if acs(o) > acs(r))
+            places.append(place)
+            groups["me"].append(r)
+            groups["mates"] += team
+            groups["foes"] += foes
+            for o in team:
+                groups["party" if r["party"] and o["party"] == r["party"] else "random"].append(o)
+            if lost:
+                places_l.append(place)
+                groups["me_l"].append(r)
+                groups["mates_l"] += team
+                groups["foes_l"] += foes
+        self.used = len(places)
+        if len(places) < 3:
+            self.title = T("Dafür sind noch zu wenige Team-Matches gespeichert")
+            return
+        b = {k: block(v) for k, v in groups.items() if v}
+        me, mates, foes = b["me"]["acs"], b["mates"]["acs"], max(b["foes"]["acs"], 1)
+        weak_mates, weak_me = mates / foes < 0.95, me / foes < 0.95
+        self.title = T("Teilweise ja: Du hältst mit den Gegnern mit, deine Mitspieler im Schnitt nicht") if weak_mates and not weak_me else \
+            T("Nicht nur: Du und deine Mitspieler liegt beide unter den Gegnern") if weak_mates else \
+            T("Eher nicht: Deine Mitspieler halten mit den Gegnern mit, du liegst darunter") if weak_me else \
+            T("Nein: Deine Mitspieler halten mit den Gegnern mit, du bist aber deutlich stärker") if mates < 0.85 * me else \
+            T("Nein: Du und deine Mitspieler haltet beide mit den Gegnern mit")
+        self.lines.append(T("ACS im Schnitt: du {a}, deine Mitspieler {b}, die Gegner {c}.", a=N(me), b=N(mates), c=N(foes)))
+        n = len(places)
+        self.lines.append(T("Du warst in {k} von {n} Matches der Beste deines Teams, im Schnitt auf Platz {p} von 5.", k=places.count(1), n=n, p=N(sum(places) / n, 1)))
+        if len(places_l) >= 3:
+            self.lines.append(T("In deinen {n} Niederlagen: du {a}, Mitspieler {b}, Gegner {c}. Dabei warst du {k}-mal der Beste deines Teams.",
+                                n=len(places_l), a=N(b["me_l"]["acs"]), b=N(b["mates_l"]["acs"]), c=N(b["foes_l"]["acs"]), k=places_l.count(1)))
+        if len(groups["party"]) >= 5 and len(groups["random"]) >= 5:
+            self.lines.append(T("Deine festen Mitspieler kommen auf {a} ACS, zugeloste auf {b}.", a=N(b["party"]["acs"]), b=N(b["random"]["acs"])))
+        d = self.svc.teammates(self.queue, self.p["count"] or self.limit)
+        party = [c for c in d.get("party", []) if c["name"] and c["their_stats"]] if not d.get("empty") else []
+        ok = [(c, c["their_stats"]["acs"] / max(c["my_stats"]["acs"], 1)) for c in party if c["together"] >= FEW]
+        fmt = lambda xs: ", ".join(T("{name} ({a}, du {b})", name=c["name"], a=N(c["their_stats"]["acs"]), b=N(c["my_stats"]["acs"])) for c, _ in xs)   # noqa: E731
+        low, high = sorted((x for x in ok if x[1] < 0.85), key=lambda x: x[1]), sorted((x for x in ok if x[1] > 1.05), key=lambda x: -x[1])
+        if low:
+            self.lines.append(T("Deutlich weniger ACS als du in denselben Matches: {list}.", list=fmt(low)))
+        if high:
+            self.lines.append(T("Mehr ACS als du in denselben Matches: {list}.", list=fmt(high)))
+        self.lines.append(T("ACS misst vor allem Kills und Schaden. Wer Smokes, Heilung oder Infos liefert, steht hier schlechter da, als er dem Team hilft."))
+        if party:
+            self.mate_table(party)
 
     def t_trend(self):
         T, N = self.T, self.N
@@ -1057,7 +1131,7 @@ def topic_name(lang: str, topic: str) -> str:
 # Themen, bei denen eine genannte Map oder ein Agent, eine Seite oder eine Anzahl wirklich filtert
 NO_MAP = {"streak", "tips", "strong", "rank", "mates", "today"}
 NO_AGENT = {"streak", "rank", "mates", "today"}
-NO_COUNT = {"tips", "strong", "rank", "mates", "today"}
+NO_COUNT = {"tips", "strong", "rank", "today"}
 WITH_SIDE = {"deaths", "enemy", "weapon", "entry", "sides", "util"}
 
 
