@@ -1,17 +1,23 @@
-## ValoScope 0.5.5
+## ValoScope 0.5.6
 
-### New
-- **Replay match**: plays every round as a 2D top-down view on the minimap, with agents, kills, plant, defuse and spike timer. Open it with "Replay match" in the recap or in the match details.
-  - Timeline, 1×, 2× and 4× speed, jump from event to event (arrow keys, space for play and pause). A click on a kill jumps right to it.
-  - Works for every saved match. If you downloaded the replay in Valorant, you also see smokes and abilities of both teams.
+### New layout
+- **Matches** is now its own section. A click opens a match with everything in one place: Overview, Play, Deaths and Utility. At the top right you switch to the newer or older match.
+- **Coach** holds tips and tasks, plus Deaths and Utility across all matches.
+- **Stats** holds Overview, Teammates, Hall of Fame and Win chance. **Live** is unchanged.
 
-Exact positions are only known at kills, plant and defuse, plus where abilities were thrown if you have the replay. In between, players stay faded at their last known spot, so this is not a continuous movement view.
+### Quicker to replay
+- Every row in the match list has a ▶ button that starts right away.
+- A click on a round in a match overview, or in its Deaths tab, plays that round.
+- Rounds the Coach suggests for review are now links to exactly that round.
+- "Back" or Esc takes you back to where you came from.
 
-Replays you already have are analyzed again once in the background after the update, a few seconds per file.
+The match drop-downs on the Deaths and Utility pages are gone, open the match under Matches instead.
 
 ### Deutsch
-- **Match abspielen**: spielt jede Runde als 2D-Ansicht von oben auf der Minimap ab, mit Agenten, Kills, Plant, Defuse und Spike-Zeit. Du öffnest es mit „Match abspielen“ im Rückblick oder in den Match-Details.
-- **Steuerung**: Zeitleiste, 1×, 2× und 4× Tempo und Sprünge von Ereignis zu Ereignis (Pfeiltasten, Leertaste für Abspielen und Pause). Ein Klick auf einen Kill springt direkt dorthin.
-- **Mit jedem gespeicherten Match**: Hast du das Replay in Valorant heruntergeladen, siehst du auch Smokes und Fähigkeiten beider Teams.
-- Genaue Positionen gibt es nur bei Kills, Plant und Defuse, mit Replay auch dort, wo Fähigkeiten geworfen wurden. Dazwischen bleiben Spieler blass an der letzten bekannten Stelle, durchgehende Laufwege siehst du also nicht.
-- Vorhandene Replays werden nach dem Update einmal im Hintergrund neu ausgewertet, einige Sekunden pro Datei.
+- **Matches** ist jetzt ein eigener Bereich. Ein Klick öffnet ein Match mit allem an einem Ort: Übersicht, Abspielen, Tode und Utility. Oben rechts wechselst du zum neueren oder älteren Match.
+- **Coach** enthält Tipps und Aufgaben, dazu Tode und Utility über alle Matches.
+- **Statistik** enthält Übersicht, Mitspieler, Ruhmeshalle und Siegchance. **Live** bleibt unverändert.
+- **Schneller abspielen**: Jede Zeile in der Match-Liste hat einen ▶-Knopf, der sofort startet. In der Übersicht eines Matches und unter „Tode“ spielt ein Klick auf eine Runde genau diese ab.
+- **Coach**: Runden zum Nachschauen sind jetzt Links direkt zur Runde.
+- „Zurück“ oder Esc bringt dich dorthin, wo du herkamst.
+- Die Match-Auswahllisten auf den Seiten Tode und Utility sind weg, öffne das Match stattdessen unter Matches.
