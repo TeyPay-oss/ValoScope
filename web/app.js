@@ -718,10 +718,11 @@ function recapView(rc) {
       <div class="card" data-a>${cardHead(hl ? t("Highlights") : t("Fürs nächste Match"))}${hl}
         <div class="rc-tip">${hl ? `<div class="lbl">${t("Fürs nächste Match")}</div>` : ""}${esc(rc.tip)}</div>
         ${recapFame(rc.fame)}
-        <div class="rc-actions"><button class="btn" id="rc-share">${t("Als Bild kopieren")}</button><button class="btn ghost" id="rc-detail">${t("Match-Details")}</button><span class="sync-msg" id="rc-msg"></span></div></div>
+        <div class="rc-actions"><button class="btn" id="rc-share">${t("Als Bild kopieren")}</button><button class="btn" id="rc-play">${t("Match abspielen")}</button><button class="btn ghost" id="rc-detail">${t("Match-Details")}</button><span class="sync-msg" id="rc-msg"></span></div></div>
     </div></div>`;
 }
 function bindRecap(root, rc) {
+  $("#rc-play", root)?.addEventListener("click", () => showPlayback(rc.match.match_id));
   $("#rc-detail", root)?.addEventListener("click", () => showMatch(rc.match.match_id));
   $("#rc-fame-go", root)?.addEventListener("click", () => go("profile", "fame"));
   $("#rc-tasks-go", root)?.addEventListener("click", () => go("analysis", "coach"));
@@ -1030,7 +1031,7 @@ async function showMatch(id) {
       <td class="r num">${cv(p.fd, lobby.fd, p.fd, { ...o, abs: true, scale: 3, lower: true })}</td>
       <td class="r num">${p.multi3}</td><td class="r num">${p.clutch_n ? `${p.clutch_won}/${p.clutch_n}` : `<span class="faint">–</span>`}</td></tr>`).join("")}</tbody></table>`;
   const cl = (d.clutches || []).map((c) => `<span class="cl-chip ${c.won ? "w" : "l"}">${t("Runde {n}", { n: c.round })}: <b>1v${c.vs}</b> ${c.won ? t("gewonnen") : t("verloren")}</span>`).join("");
-  openModal(`<button class="btn modal-action" onclick="openDeathsFor('${esc(id)}')">${t("Wie bin ich gestorben?")}</button>
+  openModal(`<div class="modal-action"><button class="btn primary" onclick="showPlayback('${esc(id)}')">${t("Match abspielen")}</button><button class="btn" onclick="openDeathsFor('${esc(id)}')">${t("Wie bin ich gestorben?")}</button></div>
     <h2>${esc(m.map.name)} <span class="${mine > theirs ? "res-w" : mine < theirs ? "res-l" : ""}">${mine}:${theirs}</span></h2>
     <div class="muted">${esc(m.queue_name)}, ${dateTime(m.start_ms)}, ${t("{n} Minuten", { n: Math.round(m.length_ms / 60000) })}</div>
     <div class="rounds">${rounds}</div>
@@ -1038,6 +1039,153 @@ async function showMatch(id) {
     ${table("ally", t("Dein Team"))}${table("enemy", t("Gegner"))}
     <div class="foot" style="margin-top:16px"><span>${t("Namen siehst du nur für dich, deine Party und Spieler, die ValoScope live ohne Streamer-Modus gesehen hat.")}</span>${legend(t("der Lobby-Schnitt"))}</div>`);
 }
+// ------------------------------------------------------------------ Match abspielen (2D auf der Minimap)
+// Positionen kennt Riot nur bei Kills, Plant und Defuse. Dazwischen bleibt ein Spieler blass an der letzten bekannten Stelle.
+const PB = { d: null, ri: 0, T: 0, play: false, speed: 2, util: true, last: 0, raf: 0 };
+const PB_GLIDE = 0.7;      // so kurz vor der nächsten bekannten Position rutscht der Punkt dorthin
+async function showPlayback(id, round) {
+  cancelAnimationFrame(PB.raf);
+  openModal(`<div class="muted">${t("Lade Match…")}</div>`);
+  const d = await api("playback/" + id);
+  if (d.error || !d.rounds?.length) return openModal(`<p class="muted">${esc(d.error || t("Für dieses Match gibt es keine Rundendaten."))}</p>`);
+  if (d.map.xm === null || d.map.xm === undefined) return openModal(`<p class="muted">${t("Für diese Map fehlen die Koordinaten-Daten.")}</p>`);
+  PB.d = d;
+  const wins = d.rounds.filter((r) => r.winner === d.my_team).length;
+  const seg = [1, 2, 4].map((s) => `<button data-sp="${s}" class="${PB.speed === s ? "active" : ""}">${s}×</button>`).join("");
+  openModal(`<div class="pb"><div class="pb-head"><h2>${esc(d.map.name)} <span class="${wins * 2 > d.rounds.length ? "res-w" : "res-l"}">${wins}:${d.rounds.length - wins}</span></h2>
+      <button class="btn ghost" id="pb-back">${t("Match-Details")}</button></div>
+    <div class="rounds pb-rounds">${d.rounds.map((r, i) => (i === 12 ? `<span class="half"></span>` : "") + `<button data-r="${i}" class="${r.winner === d.my_team ? "w" : "l"}" aria-label="${t("Runde {n}", { n: r.n })}">${r.n}</button>`).join("")}</div>
+    <div class="pb-main"><div class="pb-map" id="pb-map"></div><div class="pb-side"><div id="pb-info"></div><div id="pb-list"></div></div></div>
+    <div class="pb-line" id="pb-line"></div>
+    <div class="pb-ctl"><button class="btn" id="pb-prev" aria-label="${t("Vorheriges Ereignis")}">⏮</button><button class="btn primary" id="pb-play"></button><button class="btn" id="pb-next" aria-label="${t("Nächstes Ereignis")}">⏭</button>
+      <span class="num" id="pb-time"></span><div class="seg" id="pb-speed">${seg}</div>
+      ${d.util ? `<label class="pb-util"><input type="checkbox" id="pb-util" ${PB.util ? "checked" : ""}> ${t("Fähigkeiten")}</label>` : ""}
+      <span class="faint pb-note">${t("Blasse Punkte: letzte bekannte Position. Genaue Orte gibt es nur bei Kills, Plant und Defuse.")}${d.util ? "" : " " + (d.replay ? t("Fähigkeiten erscheinen, sobald das Replay ausgewertet ist.") : t("Smokes und Fähigkeiten siehst du, wenn du das Replay in Valorant herunterlädst."))}</span></div></div>`);
+  $("#pb-back").onclick = () => showMatch(id);
+  $$("#pb-speed button").forEach((b) => b.onclick = () => { PB.speed = +b.dataset.sp; $$("#pb-speed button").forEach((x) => x.classList.toggle("active", x === b)); });
+  $("#pb-util")?.addEventListener("change", (e) => { PB.util = e.target.checked; pbDraw(); });
+  $$(".pb-rounds button").forEach((b) => b.onclick = () => pbRound(+b.dataset.r, true));
+  $("#pb-play").onclick = pbToggle;
+  $("#pb-prev").onclick = () => pbStep(-1);
+  $("#pb-next").onclick = () => pbStep(1);
+  pbRound(Math.max(0, d.rounds.findIndex((r) => r.n === round)), false);
+}
+const pbPos = (x, y) => { const m = PB.d.map; return [(y * m.xm + m.xa) * 100, (x * m.ym + m.ya) * 100]; };
+const pbName = (i) => { const p = PB.d.players[i]; return !p ? "" : p.me ? t("Du") : esc(p.name ? p.name.split("#")[0] : p.agent.name); };
+const pbClock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
+function pbRound(i, play) {
+  const d = PB.d, r = d.rounds[i], m = d.map;
+  PB.ri = i;
+  const firsts = [...r.events.map((e) => e.t), ...r.util.map((u) => u.t)].filter((x) => x > 0);
+  PB.T = Math.max(0, Math.min(...firsts, r.end) - 3);
+  $$(".pb-rounds button").forEach((b) => b.classList.toggle("on", +b.dataset.r === i));
+  const img = m.minimap ? `<image href="${esc(m.minimap)}" width="100" height="100" opacity=".6"/>` : `<rect width="100" height="100" fill="url(#pbgrid)"/>`;
+  const util = r.util.map((u, k) => {
+    const [x, y] = pbPos(u.x, u.y), col = u.cat === "smoke" ? (u.ally ? "#b9c4e0" : "var(--enemy)") : ucolor(u.cat);
+    if (u.cat === "smoke") return `<circle class="pb-smoke" data-u="${k}" cx="${x}" cy="${y}" r="${(u.radius || 420) * Math.abs(m.xm) * 100}" style="--c:${col}"/>`;
+    if (u.x1 !== undefined && u.x2 !== undefined) { const [ax, ay] = pbPos(u.x1, u.y1), [bx, by] = pbPos(u.x2, u.y2); return `<line class="pb-wire" data-u="${k}" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" style="--c:${col}"/>`; }
+    return `<rect class="pb-u ${u.ally ? "" : "enemy"}" data-u="${k}" x="${x - 0.8}" y="${y - 0.8}" width="1.6" height="1.6" rx=".25" fill="${col}" transform="rotate(45 ${x} ${y})"/>`;
+  }).join("");
+  const marks = r.events.map((e, k) => {
+    if (e.k === "kill" && e.at) {
+      const [x, y] = pbPos(...e.at), ally = d.players[e.v].ally, f = e.from && pbPos(...e.from);
+      return (f ? `<line class="pb-shot ${ally ? "l" : "w"}" data-s="${k}" x1="${f[0]}" y1="${f[1]}" x2="${x}" y2="${y}"/>` : "")
+        + `<path class="pb-x ${ally ? "ally" : "enemy"}" data-x="${k}" d="M${x - 1} ${y - 1}l2 2m0-2l-2 2"/>`;
+    }
+    if (e.k === "plant") { const [x, y] = pbPos(...e.at); return `<g class="pb-spike" data-x="${k}" transform="translate(${x} ${y})"><circle r="2.6"/><path d="M0-1.5L1.2 1.1H-1.2z"/></g>`; }
+    return "";
+  }).join("");
+  const men = d.players.map((p, k) => `<g class="pb-p ${p.ally ? "ally" : "enemy"} ${p.me ? "me" : ""}" data-p="${k}"><path class="look" d="M0-3.5L1.1-2H-1.1z"/>
+      <circle r="2.1" style="fill:${esc(p.agent.color)}"/>${p.agent.icon ? `<image href="${esc(p.agent.icon)}" x="-1.85" y="-1.85" width="3.7" height="3.7" clip-path="url(#pbclip)"/>` : `<text y=".7">${esc(p.agent.name.slice(0, 2))}</text>`}<title>${pbName(k)}, ${esc(p.agent.name)}</title></g>`).join("");
+  $("#pb-map").innerHTML = `<svg viewBox="0 0 100 100"><defs><clipPath id="pbclip"><circle r="1.85"/></clipPath><pattern id="pbgrid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#2a3652" stroke-width=".3"/></pattern></defs>${img}<g>${util}</g><g>${marks}</g><g>${men}</g></svg>`;
+  const side = r.attack === d.my_team ? t("Angriff") : t("Verteidigung"), won = r.winner === d.my_team;
+  $("#pb-info").innerHTML = `<b>${t("Runde {n}", { n: r.n })}</b> <span class="${won ? "res-w" : "res-l"}">${won ? t("gewonnen") : t("verloren")}</span> <span class="faint">${side}</span>`;
+  const who = (k) => (k === null || k === undefined ? "" : `<span class="${d.players[k].ally ? "a" : "e"}">${agentIcon(d.players[k].agent, "xs")}${pbName(k)}</span>`);
+  $("#pb-list").innerHTML = r.events.map((e, k) => `<button data-e="${k}"><span class="num faint">${pbClock(e.t)}</span>${e.k === "kill" ? `${who(e.by)}<i>${esc(e.w)}</i>${who(e.v)}`
+    : e.k === "plant" ? `${who(e.by)}<i>${e.site ? t("plantet auf {s}", { s: esc(e.site) }) : t("plantet den Spike")}</i>` : e.k === "defuse" ? `${who(e.by)}<i>${t("entschärft")}</i>` : `<i>${t("Spike explodiert")}</i>`}</button>`).join("") || `<div class="muted">${t("Keine Kills in dieser Runde.")}</div>`;
+  $$("#pb-list button").forEach((b) => b.onclick = () => { PB.T = Math.max(0, r.events[+b.dataset.e].t - 0.9); pbDraw(); });
+  const at = (x) => `${Math.min(100, (100 * Math.max(0, x)) / r.end)}%`;
+  $("#pb-line").innerHTML = `<input type="range" min="0" max="${r.end}" step="0.05" aria-label="${t("Zeit in der Runde")}"><div class="pb-ticks">${r.events.map((e) => `<i class="${e.k} ${e.k === "kill" ? (d.players[e.v].ally ? "l" : "w") : ""}" style="left:${at(e.t)}"></i>`).join("")}</div>`;
+  $("#pb-line input").oninput = (e) => { PB.T = +e.target.value; pbPlay(false); };
+  pbPlay(play);
+}
+function pbToggle() { const r = PB.d.rounds[PB.ri]; if (!PB.play && PB.T >= r.end - 0.05) PB.T = 0; pbPlay(!PB.play); }
+function pbPlay(on) {
+  PB.play = on;
+  const b = $("#pb-play");
+  if (b) b.textContent = on ? t("Pause") : t("Abspielen");
+  cancelAnimationFrame(PB.raf);
+  PB.last = 0;
+  if (on) PB.raf = requestAnimationFrame(pbTick);
+  pbDraw();
+}
+function pbTick(now) {
+  if (!$("#pb-map") || $("#modal").classList.contains("hidden")) { PB.play = false; return; }      // Fenster geschlossen
+  if (PB.last) PB.T += Math.min(0.1, (now - PB.last) / 1000) * PB.speed;
+  PB.last = now;
+  const r = PB.d.rounds[PB.ri];
+  if (PB.T >= r.end) {
+    if (PB.ri + 1 < PB.d.rounds.length) return pbRound(PB.ri + 1, true);
+    PB.T = r.end;
+    return pbPlay(false);
+  }
+  pbDraw();
+  PB.raf = requestAnimationFrame(pbTick);
+}
+function pbStep(dir) {      // zum vorigen oder nächsten Ereignis, kurz davor anhalten
+  const r = PB.d.rounds[PB.ri], ts = r.events.map((e) => Math.max(0, e.t - 0.9));
+  const next = dir > 0 ? ts.find((x) => x > PB.T + 0.05) : ts.filter((x) => x < PB.T - 0.6).pop();
+  if (next !== undefined) { PB.T = next; return pbDraw(); }
+  const n = PB.ri + dir;
+  if (n >= 0 && n < PB.d.rounds.length) pbRound(n, PB.play);
+}
+function pbDraw() {
+  const box = $("#pb-map");
+  if (!box) return;
+  const d = PB.d, r = d.rounds[PB.ri], T = PB.T;
+  $$("[data-p]", box).forEach((g) => {
+    const k = +g.dataset.p, tr = r.tracks[k], dead = r.dead[k].some(([a, b]) => T >= a && (b === null || T < b));
+    let i = -1;
+    while (i + 1 < tr.length && tr[i + 1][0] <= T) i++;
+    const a = tr[i], b = tr[i + 1], glide = b && T > b[0] - PB_GLIDE;
+    if (dead || (!a && !glide)) { g.style.display = "none"; return; }
+    g.style.display = "";
+    const from = a || b, f = glide ? Math.min(1, (T - Math.max(b[0] - PB_GLIDE, a ? a[0] : 0)) / Math.max(0.01, b[0] - Math.max(b[0] - PB_GLIDE, a ? a[0] : 0))) : 0;
+    const e = f * f * (3 - 2 * f), to = glide ? b : from;
+    const [x, y] = pbPos(from[1] + (to[1] - from[1]) * e, from[2] + (to[2] - from[2]) * e);
+    g.setAttribute("transform", `translate(${x.toFixed(2)} ${y.toFixed(2)})`);
+    const age = glide ? 0 : T - from[0];
+    g.style.opacity = !a ? f : Math.max(0.42, 1 - Math.max(0, age - 1) * 0.12);
+    const view = (glide && f > 0.5 ? b : from)[3], look = $(".look", g);
+    look.style.display = view === null ? "none" : "";
+    if (view !== null) {
+      const m = d.map, dx = Math.sin(view) * Math.sign(m.xm), dy = Math.cos(view) * Math.sign(m.ym);
+      look.setAttribute("transform", `rotate(${((Math.atan2(dx, -dy) * 180) / Math.PI).toFixed(1)})`);
+    }
+  });
+  $$("[data-u]", box).forEach((el) => { const u = r.util[+el.dataset.u]; el.style.display = PB.util && T >= u.t && T < u.t + Math.max(u.dur, 1.5) ? "" : "none"; });
+  $$("[data-s]", box).forEach((el) => { const x = T - r.events[+el.dataset.s].t; el.style.opacity = x >= 0 && x < 1.6 ? 1 - x / 1.6 : 0; });
+  $$("[data-x]", box).forEach((el) => { el.style.display = T >= r.events[+el.dataset.x].t ? "" : "none"; });
+  const plant = r.events.find((e) => e.k === "plant"), off = r.events.find((e) => e.k === "defuse");
+  $(".pb-spike", box)?.classList.toggle("off", !!off && T >= off.t);
+  let cur = -1;
+  r.events.forEach((e, k) => { if (e.t <= T) cur = k; });
+  $$("#pb-list button").forEach((b, k) => { b.classList.toggle("on", k === cur); b.classList.toggle("later", k > cur); });
+  if (cur !== PB.cur) {      // Liste mitlaufen lassen, ohne das Fenster zu scrollen
+    PB.cur = cur;
+    const list = $("#pb-list"), b = $$("#pb-list button")[Math.max(0, cur)];
+    if (b) list.scrollTop = b.offsetTop - list.offsetTop - list.clientHeight / 2;
+  }
+  const spike = plant && T >= plant.t && !(off && T >= off.t) ? `, ${t("Spike noch {s} s", { s: Math.max(0, Math.ceil(plant.t + 45 - T)) })}` : "";
+  $("#pb-time").textContent = `${pbClock(T)} / ${pbClock(r.end)}${spike}`;
+  const inp = $("#pb-line input");
+  if (inp) inp.value = T;
+}
+document.addEventListener("keydown", (e) => {
+  if (!$("#pb-map") || $("#modal").classList.contains("hidden") || e.target.matches("input[type=checkbox], button") && e.key === " ") return;
+  if (e.key === " ") { e.preventDefault(); pbToggle(); }
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); pbStep(e.key === "ArrowRight" ? 1 : -1); }
+});
 function openDeathsFor(matchId) { closeModal(); S.deathMatch = matchId; go("analysis", "deaths"); }
 
 // ================================================================== Profil: Mitspieler

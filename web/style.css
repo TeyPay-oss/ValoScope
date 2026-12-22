@@ -902,3 +902,44 @@ svg.umap .ghost line { stroke: var(--better); stroke-width: .35; }
 .cl-chip.l b { color: var(--loss); }
 
 .fame-grid.solo .fame-top { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
+
+/* Match abspielen */
+div.modal-action { display: flex; gap: 8px; }
+.pb-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-right: 40px; }
+.pb-rounds { margin: 8px 0 12px; }
+.rounds button { border: 0; padding: 0; cursor: pointer; width: 24px; height: 24px; font-size: 11px; font-weight: 700; font-family: var(--display); border-radius: 4px; }
+.pb-rounds button.on { outline: 2px solid var(--signal); outline-offset: 1px; }
+.pb-main { display: grid; grid-template-columns: auto minmax(260px, 1fr); gap: 20px; }
+.pb-map { width: min(calc(100vh - 330px), 62vw); min-width: 320px; aspect-ratio: 1; background: var(--slate-1, #141c2d); border-radius: 10px; overflow: hidden; }
+.pb-map svg { width: 100%; height: 100%; display: block; }
+.pb-side { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+#pb-list { overflow: auto; flex: 1 1 0; min-height: 160px; display: flex; flex-direction: column; gap: 2px; }
+#pb-list button { display: flex; align-items: center; gap: 8px; background: none; border: 0; border-radius: 6px; padding: 5px 8px; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+#pb-list button:hover { background: var(--slate-2); }
+#pb-list button.on { background: var(--slate-2); box-shadow: inset 2px 0 var(--signal); }
+#pb-list button.later { opacity: .5; }
+#pb-list i { font-style: normal; color: var(--text-muted); font-size: 13px; }
+#pb-list span.a, #pb-list span.e { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+#pb-list .a { color: var(--ally); } #pb-list .e { color: var(--enemy); }
+.agent-ico.xs { width: 20px; height: 20px; font-size: 9px; border-radius: 4px; }
+.pb-line { position: relative; margin: 14px 0 6px; padding-bottom: 12px; }
+.pb-line input { width: 100%; margin: 0; display: block; accent-color: var(--signal); }
+.pb-ticks { position: absolute; left: 8px; right: 8px; bottom: 0; height: 9px; pointer-events: none; }
+.pb-ticks i { position: absolute; width: 3px; margin-left: -1.5px; height: 9px; border-radius: 2px; background: var(--signal); }
+.pb-ticks i.w { background: var(--win); } .pb-ticks i.l { background: var(--loss); }
+.pb-ctl { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+#pb-play { min-width: 104px; }
+#pb-time { min-width: 92px; }
+.pb-util { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; cursor: pointer; }
+.pb-note { font-size: 13px; flex: 1 1 280px; }
+.pb-p circle { stroke: var(--ally); stroke-width: .5; } .pb-p.enemy circle { stroke: var(--enemy); } .pb-p.me circle { stroke: var(--signal); stroke-width: .7; }
+.pb-p .look { fill: var(--ally); } .pb-p.enemy .look { fill: var(--enemy); } .pb-p.me .look { fill: var(--signal); }
+.pb-p text { font-size: 1.9px; font-weight: 700; fill: #10151f; text-anchor: middle; }
+.pb-smoke { fill: var(--c); fill-opacity: .32; stroke: var(--c); stroke-width: .3; }
+.pb-u.enemy { stroke: var(--enemy); stroke-width: .3; }
+.pb-wire { stroke: var(--c); stroke-width: .5; }
+.pb-shot { stroke-width: .4; stroke-dasharray: 1.2 .8; } .pb-shot.w { stroke: var(--win); } .pb-shot.l { stroke: var(--loss); }
+.pb-x { fill: none; stroke-width: .55; opacity: .75; } .pb-x.ally { stroke: var(--ally); } .pb-x.enemy { stroke: var(--enemy); }
+.pb-spike circle { fill: rgba(245, 211, 74, .18); stroke: var(--signal); stroke-width: .4; } .pb-spike path { fill: var(--signal); }
+.pb-spike.off circle { stroke: var(--ally); fill: rgba(69, 214, 196, .18); } .pb-spike.off path { fill: var(--ally); }
+@media (max-width: 860px) { .pb-main { grid-template-columns: 1fr; } .pb-map { width: 100%; } }

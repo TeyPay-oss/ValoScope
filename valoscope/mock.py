@@ -2,6 +2,8 @@
 Damit lässt sich die App ohne laufendes Spiel testen (python main.py --demo)."""
 from __future__ import annotations
 
+import json
+import math
 import os
 import random
 import time
@@ -461,3 +463,33 @@ def demo_replay(md: dict, me: str, codes: dict) -> dict:
     return {"v": 3, "match_id": md["matchInfo"]["matchId"], "recorded_at": "", "map": md["matchInfo"]["mapId"],
             "length": round(t0, 1), "round_starts": starts, "deaths": deaths, "plants": [], "players": {},
             "abilities": abilities, "util": util, "spawns": [(-5000, 0), (5000, 0)]}
+
+
+def demo_playback(md: dict) -> dict:
+    """Demo: erfundene Positionen aller Spieler zu jedem Kill, dazu Plants (echte Matches haben das von Riot)."""
+    md = json.loads(json.dumps(md))
+    r = random.Random(md["matchInfo"]["matchId"] + "play")
+    team = {p["subject"]: p["teamId"] for p in md["players"]}
+    for rnd in md["roundResults"]:
+        kills = sorted((k for ps in rnd["playerStats"] for k in ps["kills"]), key=lambda k: k["roundTime"])
+        alive, pos = set(team), {s: [r.uniform(-1500, 1500), (-3000 if t == "Red" else 3000) + r.uniform(-700, 700)] for s, t in team.items()}
+        for k in kills:
+            v = k["victimLocation"]
+            known = {pl["subject"]: pl["location"] for pl in k["playerLocations"]}
+            alive.discard(k["victim"])
+            for s in alive:
+                f = r.uniform(.15, .45)
+                pos[s] = [known[s]["x"], known[s]["y"]] if s in known else [pos[s][0] + (v["x"] - pos[s][0]) * f, pos[s][1] + (v["y"] - pos[s][1]) * f]
+            k["playerLocations"] = [{"subject": s, "location": {"x": int(pos[s][0]), "y": int(pos[s][1])},
+                                     "viewRadians": math.atan2(v["y"] - pos[s][1], v["x"] - pos[s][0]) % 6.283} for s in alive]
+        code = rnd.get("roundResultCode")
+        if code in ("Detonate", "Defuse") and len(kills) > 3:
+            v = kills[2]["victimLocation"]
+            rnd.update(plantRoundTime=kills[2]["roundTime"] + 900, plantLocation={"x": v["x"] + 200, "y": v["y"]}, plantSite=r.choice("AB"),
+                       bombPlanter=kills[2]["killer"], plantPlayerLocations=kills[2]["playerLocations"])
+            if code == "Defuse":
+                rnd.update(defuseRoundTime=max(kills[-1]["roundTime"] + 7000, rnd["plantRoundTime"] + 9000), bombDefuser=kills[-1]["killer"],
+                           defusePlayerLocations=kills[-1]["playerLocations"])
+        else:
+            rnd["roundResultCode"] = "Elimination"
+    return md

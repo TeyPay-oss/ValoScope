@@ -1079,6 +1079,43 @@ class Service:
             out["overview"] = self._utility_overview(evals, rows, agent_id)
         return out
 
+    def playback(self, match_id: str) -> dict:
+        """Runden eines eigenen Matches zum Abspielen auf der Minimap."""
+        from .deaths import weapon_label
+        from .playback import rounds
+        from .utility import evaluate
+        md, me = self._get_match(match_id), self.client.puuid
+        players = {p["subject"]: p for p in (md or {}).get("players", [])}
+        if me not in players:
+            return {"error": tr(self.lang, "Match nicht gefunden")}
+        if self.demo:
+            from .mock import demo_playback
+            md = demo_playback(md)
+        cached = self.db.replay_util(match_id) if self.db.replay_state(match_id) else None
+        items = []
+        if cached and cached["data"]:
+            try:
+                ev = evaluate(cached["data"], md, me, self._agent_codes())
+                items = self._name_items(ev.get("items") or [])
+            except Exception:
+                self.log(f"Wiedergabe ohne Replay-Daten: {match_id}\n" + traceback.format_exc())
+        mine, public = players[me], self.db.public_names()
+
+        def weapon(k):
+            fin = k.get("finishingDamage") or {}
+            return weapon_label({"dtype": fin.get("damageType"), "item": (fin.get("damageItem") or "").lower() if fin.get("damageType") == "Weapon"
+                                 else fin.get("damageItem"), "other_agent": (players.get(k.get("killer"), {}).get("characterId") or "").lower()},
+                                self.content, self.lang)[1]
+        people = []
+        for sub, p in players.items():
+            trusted = sub == me or (mine.get("partyId") and p.get("partyId") == mine["partyId"])
+            people.append({"agent": self.content.agent(p.get("characterId")), "team": p.get("teamId"), "me": sub == me,
+                           "ally": p.get("teamId") == mine.get("teamId"),
+                           "name": (p.get("gameName") if trusted else public.get(sub)) or None})
+        info = md.get("matchInfo") or {}
+        return {"match_id": match_id, "map": self._map_info(info.get("mapId")), "my_team": mine.get("teamId"), "players": people,
+                "rounds": rounds(md, items, weapon, attacking_team_safe), "util": bool(items), "replay": match_id in self.replay_index()}
+
     def _map_info(self, map_id):
         m = self.content.map(map_id)
         return {"id": map_id, "name": m["name"], "minimap": m.get("minimap"),

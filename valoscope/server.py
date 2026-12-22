@@ -118,6 +118,8 @@ def make_server(service, web_dir: str, config: dict, save_config, port: int = 0,
                     return self._json(service.fame(q.get("queue", "all"), q.get("scope", "me")))
                 if u.path == "/api/teammates":
                     return self._json(service.teammates(q.get("queue", "all"), int(q.get("limit", 200))))
+                if u.path.startswith("/api/playback/"):
+                    return self._json(service.playback(u.path.rsplit("/", 1)[1]))
                 if u.path.startswith("/api/match/"):
                     return self._json(service.match_detail(u.path.rsplit("/", 1)[1]))
                 if u.path.startswith("/api/player/"):
